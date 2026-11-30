@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   MapPin,
   CheckCircle2,
@@ -65,11 +65,46 @@ export default function App() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isArtisanMenuOpen, setIsArtisanMenuOpen] = useState(false);
 
-  const currentUser = tokenStorage.getUser();
+  const [currentUser, setCurrentUser] = useState<any>(() => tokenStorage.getUser());
+
+  useEffect(() => {
+    const syncAuth = () => setCurrentUser(tokenStorage.getUser());
+    const handleExpired = () => {
+      setCurrentUser(null);
+      setCurrentScreen("signin");
+    };
+    window.addEventListener("akure:logout", syncAuth);
+    window.addEventListener("akure:auth_expired", handleExpired);
+    return () => {
+      window.removeEventListener("akure:logout", syncAuth);
+      window.removeEventListener("akure:auth_expired", handleExpired);
+    };
+  }, []);
+
+  const protectedClientScreens: ScreenState[] = ["client-dashboard", "messages", "profile"];
+  const protectedArtisanScreens: ScreenState[] = [
+    "artisan-dashboard",
+    "artisan-quotes",
+    "artisan-wallet",
+    "artisan-kyc",
+  ];
 
   const handleNavigate = (screen: ScreenState, payload?: any) => {
     setIsMobileMenuOpen(false);
     setIsArtisanMenuOpen(false);
+
+    const activeUser = tokenStorage.getUser();
+    if (!activeUser && (protectedClientScreens.includes(screen) || protectedArtisanScreens.includes(screen))) {
+      setAuthError("Please sign in or register to access that section.");
+      setCurrentScreen("signin");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    if (activeUser && activeUser.role === "client" && protectedArtisanScreens.includes(screen)) {
+      setCurrentScreen("client-dashboard");
+      return;
+    }
 
     if (payload?.category) {
       setSelectedServiceCategory(payload.category);
@@ -142,6 +177,7 @@ export default function App() {
       setAuthError(res.error);
     } else {
       const user = tokenStorage.getUser();
+      setCurrentUser(user);
       if (user?.role === "artisan") {
         handleNavigate("artisan-dashboard");
       } else {
@@ -178,6 +214,7 @@ export default function App() {
     } else {
       localStorage.setItem(`akure_email_${clientForm.phone.trim()}`, email);
       await api.auth.login(email, clientForm.password);
+      setCurrentUser(tokenStorage.getUser());
       handleNavigate("client-dashboard");
     }
   };
@@ -214,12 +251,14 @@ export default function App() {
     } else {
       localStorage.setItem(`akure_email_${artisanForm.phone.trim()}`, email);
       await api.auth.login(email, artisanForm.password);
+      setCurrentUser(tokenStorage.getUser());
       handleNavigate("artisan-dashboard");
     }
   };
 
   const handleSignOut = () => {
-    tokenStorage.clearTokens();
+    api.auth.logout();
+    setCurrentUser(null);
     handleNavigate("welcome");
   };
 
@@ -266,124 +305,128 @@ export default function App() {
             </div>
           </button>
 
-          {/* Desktop Navigation Links */}
+          {/* Desktop Navigation Links (Role-Gated) */}
           <nav className="hidden md:flex items-center gap-1">
             <button
               type="button"
               onClick={() => handleNavigate("welcome")}
-              className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors cursor-pointer ${
                 currentScreen === "welcome"
                   ? "text-[#EA580C] font-bold"
                   : "text-[#475569] hover:text-[#0A192F] font-medium"
               }`}
             >
-              <span>Home</span>
+              Home
             </button>
 
-            <button
-              type="button"
-              onClick={() => handleNavigate("client-dashboard")}
-              className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                currentScreen === "client-dashboard"
-                  ? "text-[#EA580C] font-bold"
-                  : "text-[#475569] hover:text-[#0A192F] font-medium"
-              }`}
-            >
-              <span>Marketplace</span>
-            </button>
+            {currentUser?.role === "client" && (
+              <button
+                type="button"
+                onClick={() => handleNavigate("client-dashboard")}
+                className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors cursor-pointer ${
+                  currentScreen === "client-dashboard"
+                    ? "text-[#EA580C] font-bold"
+                    : "text-[#475569] hover:text-[#0A192F] font-medium"
+                }`}
+              >
+                Marketplace
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => handleNavigate("services")}
-              className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors cursor-pointer ${
                 currentScreen === "services" || currentScreen === "artisan-detail"
                   ? "text-[#EA580C] font-bold"
                   : "text-[#475569] hover:text-[#0A192F] font-medium"
               }`}
             >
-              <span>Services</span>
+              Services
             </button>
 
             <button
               type="button"
               onClick={() => handleNavigate("futa-declutter")}
-              className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors cursor-pointer ${
                 currentScreen === "futa-declutter"
                   ? "text-[#EA580C] font-bold"
                   : "text-[#475569] hover:text-[#0A192F] font-medium"
               }`}
             >
-              <span>FUTA Declutter</span>
+              FUTA Declutter
             </button>
 
-            {/* Artisan Pro Dropdown */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setIsArtisanMenuOpen((v) => !v)}
-                className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1 cursor-pointer ${
-                  isArtisanScreen
-                    ? "text-[#0A192F] font-bold bg-[#F1F5F9]"
-                    : "text-[#475569] hover:text-[#0A192F] font-medium"
-                }`}
-              >
-                <span>Artisan Pro</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
-              </button>
+            {/* Artisan Pro Menu (Only visible after signing in as Artisan) */}
+            {currentUser?.role === "artisan" && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsArtisanMenuOpen((v) => !v)}
+                  className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1 cursor-pointer ${
+                    isArtisanScreen
+                      ? "text-[#0A192F] font-bold bg-[#F1F5F9]"
+                      : "text-[#475569] hover:text-[#0A192F] font-medium"
+                  }`}
+                >
+                  <span>Artisan Pro</span>
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                </button>
 
-              {isArtisanMenuOpen && (
-                <div className="absolute left-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-[#E2E8F0] p-1.5 z-50">
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate("artisan-dashboard")}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-left cursor-pointer ${
-                      currentScreen === "artisan-dashboard"
-                        ? "bg-[#FFF7ED] text-[#EA580C]"
-                        : "text-[#0A192F] hover:bg-[#F8FAFC]"
-                    }`}
-                  >
-                    <LayoutDashboard className="w-4 h-4" />
-                    <span>Artisan Dashboard</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate("artisan-quotes")}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-left cursor-pointer ${
-                      currentScreen === "artisan-quotes"
-                        ? "bg-[#FFF7ED] text-[#EA580C]"
-                        : "text-[#0A192F] hover:bg-[#F8FAFC]"
-                    }`}
-                  >
-                    <FileText className="w-4 h-4" />
-                    <span>My Quotes & Bids</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate("artisan-wallet")}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-left cursor-pointer ${
-                      currentScreen === "artisan-wallet"
-                        ? "bg-[#FFF7ED] text-[#EA580C]"
-                        : "text-[#0A192F] hover:bg-[#F8FAFC]"
-                    }`}
-                  >
-                    <Wallet className="w-4 h-4" />
-                    <span>Wallet & Payouts</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate("artisan-kyc")}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-left cursor-pointer ${
-                      currentScreen === "artisan-kyc"
-                        ? "bg-[#FFF7ED] text-[#EA580C]"
-                        : "text-[#0A192F] hover:bg-[#F8FAFC]"
-                    }`}
-                  >
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>KYC Verification</span>
-                  </button>
-                </div>
-              )}
-            </div>
+                {isArtisanMenuOpen && (
+                  <div className="absolute left-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-[#E2E8F0] p-1.5 z-50">
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate("artisan-dashboard")}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] font-semibold text-left cursor-pointer ${
+                        currentScreen === "artisan-dashboard"
+                          ? "bg-[#FFF7ED] text-[#EA580C]"
+                          : "text-[#0A192F] hover:bg-[#F8FAFC]"
+                      }`}
+                    >
+                      <LayoutDashboard className="w-4 h-4" />
+                      <span>Artisan Dashboard</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate("artisan-quotes")}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] font-semibold text-left cursor-pointer ${
+                        currentScreen === "artisan-quotes"
+                          ? "bg-[#FFF7ED] text-[#EA580C]"
+                          : "text-[#0A192F] hover:bg-[#F8FAFC]"
+                      }`}
+                    >
+                      <FileText className="w-4 h-4" />
+                      <span>My Quotes &amp; Bids</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate("artisan-wallet")}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] font-semibold text-left cursor-pointer ${
+                        currentScreen === "artisan-wallet"
+                          ? "bg-[#FFF7ED] text-[#EA580C]"
+                          : "text-[#0A192F] hover:bg-[#F8FAFC]"
+                      }`}
+                    >
+                      <Wallet className="w-4 h-4" />
+                      <span>Wallet &amp; Payouts</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate("artisan-kyc")}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] font-semibold text-left cursor-pointer ${
+                        currentScreen === "artisan-kyc"
+                          ? "bg-[#FFF7ED] text-[#EA580C]"
+                          : "text-[#0A192F] hover:bg-[#F8FAFC]"
+                      }`}
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>KYC Verification</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
 
           {/* Desktop Auth Actions */}
@@ -439,17 +482,24 @@ export default function App() {
           </button>
         </div>
 
-        {/* Mobile Dropdown Menu */}
+        {/* Mobile Dropdown Menu (Role-Gated) */}
         {isMobileMenuOpen && (
           <div className="md:hidden border-t border-[#E2E8F0] bg-white px-4 py-3 space-y-1.5">
             {[
-              { id: "client-dashboard" as ScreenState, label: "Home / Client Hub" },
+              { id: "welcome" as ScreenState, label: "Home" },
+              ...(currentUser?.role === "client"
+                ? [{ id: "client-dashboard" as ScreenState, label: "Marketplace / Client Hub" }]
+                : []),
               { id: "services" as ScreenState, label: "Browse Services" },
               { id: "futa-declutter" as ScreenState, label: "FUTA Declutter Hub" },
-              { id: "artisan-dashboard" as ScreenState, label: "Artisan Dashboard" },
-              { id: "artisan-quotes" as ScreenState, label: "My Quotes & Bids" },
-              { id: "artisan-wallet" as ScreenState, label: "Artisan Wallet" },
-              { id: "artisan-kyc" as ScreenState, label: "KYC Verification" },
+              ...(currentUser?.role === "artisan"
+                ? [
+                    { id: "artisan-dashboard" as ScreenState, label: "Artisan Dashboard" },
+                    { id: "artisan-quotes" as ScreenState, label: "My Quotes & Bids" },
+                    { id: "artisan-wallet" as ScreenState, label: "Artisan Wallet" },
+                    { id: "artisan-kyc" as ScreenState, label: "KYC Verification" },
+                  ]
+                : []),
             ].map((item) => (
               <button
                 key={item.id}
