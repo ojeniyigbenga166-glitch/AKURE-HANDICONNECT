@@ -79,6 +79,16 @@ export default function Navbar({
             >
               How It Works
             </NavLink>
+            {(!currentUser || currentUser.role !== 'artisan') && (
+              <NavLink
+                to="/artisan-signup"
+                className={({ isActive }) =>
+                  `transition-colors py-1 text-emerald-800 ${isActive ? 'text-[#0F766E] font-bold border-b-2 border-[#0F766E]' : 'hover:text-[#0F766E]'}`
+                }
+              >
+                Join as Artisan
+              </NavLink>
+            )}
           </nav>
 
           {/* Desktop Right Action Controls */}
@@ -201,6 +211,15 @@ export default function Navbar({
           >
             Browse Services
           </Link>
+          {(!currentUser || currentUser.role !== 'artisan') && (
+            <Link
+              to="/artisan-signup"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block w-full py-2 text-sm font-bold text-[#0F766E] hover:underline"
+            >
+              🛠️ Join as an Artisan Free
+            </Link>
+          )}
 
           <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
             {currentUser ? (

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   Wrench,
   Star,
@@ -23,6 +23,7 @@ import MakeOfferModal from '../components/MakeOfferModal';
 
 export default function ArtisanProfilePage({ artisans, onRegisterArtisan, onPublishTask }) {
   const { id } = useParams();
+  const navigate = useNavigate();
   const artisan = artisans.find(a => a.id === id) || artisans[0];
 
   const [isPostTaskOpen, setIsPostTaskOpen] = useState(false);
@@ -49,7 +50,7 @@ export default function ArtisanProfilePage({ artisans, onRegisterArtisan, onPubl
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans w-full">
       <Navbar
         onOpenPostJob={() => setIsPostTaskOpen(true)}
-        onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+        onOpenBecomePro={() => navigate('/artisan-signup')}
       />
 
       {/* Main Profile Header */}
@@ -327,7 +328,7 @@ export default function ArtisanProfilePage({ artisans, onRegisterArtisan, onPubl
 
       <Footer
         onOpenPostJob={() => setIsPostTaskOpen(true)}
-        onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+        onOpenBecomePro={() => navigate('/artisan-signup')}
       />
 
       <PostTaskModal

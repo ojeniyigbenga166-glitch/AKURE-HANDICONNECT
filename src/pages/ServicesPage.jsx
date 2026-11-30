@@ -20,7 +20,7 @@ export default function ServicesPage({ onPublishTask, onRegisterArtisan }) {
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans w-full">
       <Navbar
         onOpenPostJob={() => setIsPostTaskOpen(true)}
-        onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+        onOpenBecomePro={() => navigate('/artisan-signup')}
       />
 
       <main className="flex-grow py-6">
@@ -30,7 +30,7 @@ export default function ServicesPage({ onPublishTask, onRegisterArtisan }) {
 
       <Footer
         onOpenPostJob={() => setIsPostTaskOpen(true)}
-        onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+        onOpenBecomePro={() => navigate('/artisan-signup')}
       />
 
       <PostTaskModal

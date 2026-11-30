@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { X, Mail, Lock, User, ArrowRight, Eye, EyeOff, Wrench, Sparkles, ChevronDown, LogIn, UserPlus } from 'lucide-react';
 import { AKURE_DISTRICTS, CATEGORIES } from '../data/mockData';
 import { signInWithEmail, signUpClientUser, signUpArtisanUser } from '../services/authService';
@@ -9,10 +10,11 @@ export default function AuthModal({
   initialMode = 'client', // 'client' | 'artisan' | 'signin' | 'signup-client' | 'signup-artisan'
   onAuthenticate
 }) {
+  const navigate = useNavigate();
   const [roleMode, setRoleMode] = useState(
     initialMode === 'signup-artisan' || initialMode === 'artisan' ? 'artisan' : 'client'
   );
-  // authSubMode is null initially so form is hidden until Sign In or Sign Up button is clicked to pop down!
+  // authSubMode is null initially unless signup or signin explicitly requested
   const [authSubMode, setAuthSubMode] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -32,12 +34,18 @@ export default function AuthModal({
       if (initialMode === 'signin') {
         setAuthSubMode('signin');
         setRoleMode('client');
-      } else if (initialMode === 'signup-artisan' || initialMode === 'artisan') {
+      } else if (initialMode === 'signup-artisan') {
         setRoleMode('artisan');
-        setAuthSubMode(null); // Keep form pop-down hidden until user clicks
+        setAuthSubMode('signup');
+      } else if (initialMode === 'signup-client') {
+        setRoleMode('client');
+        setAuthSubMode('signup');
+      } else if (initialMode === 'artisan') {
+        setRoleMode('artisan');
+        setAuthSubMode(null);
       } else {
         setRoleMode('client');
-        setAuthSubMode(null); // Keep form pop-down hidden until user clicks
+        setAuthSubMode(null);
       }
       setErrorMsg('');
     }
@@ -46,21 +54,24 @@ export default function AuthModal({
   if (!isOpen) return null;
 
   const handleGoogleSignIn = () => {
+    if (roleMode === 'artisan') {
+      onClose();
+      navigate('/artisan-signup?step=2&google=1');
+      return;
+    }
+
     setLoading(true);
     setTimeout(() => {
-      const selectedRole = roleMode;
       const mockGoogleUser = {
         id: 'google-usr-' + Date.now(),
-        email: email || (selectedRole === 'artisan' ? 'marvellous.artisan@gmail.com' : 'lorencedock123@gmail.com'),
-        name: fullName || (selectedRole === 'artisan' ? 'Marvellous Adebayo' : 'Gbenga'),
-        businessName: fullName ? `${fullName} Services` : 'Adebayo Electrical & Tech Pro',
+        email: email || 'lorencedock123@gmail.com',
+        name: fullName || 'Gbenga',
         phone: '08031234567',
         district: district || 'Alagbaka (GRA & Extension)',
-        role: selectedRole,
-        category: category || 'electrical'
+        role: 'client'
       };
       setLoading(false);
-      onAuthenticate({ user: mockGoogleUser, role: selectedRole });
+      onAuthenticate({ user: mockGoogleUser, role: 'client' });
       onClose();
     }, 300);
   };
@@ -157,6 +168,24 @@ export default function AuthModal({
           <div className="bg-rose-50 border border-rose-200 text-rose-700 p-3.5 rounded-2xl text-xs font-semibold flex items-center justify-between shadow-2xs animate-in slide-in-from-top-1">
             <span>⚠️ {errorMsg}</span>
             <button onClick={() => setErrorMsg('')} className="font-bold ml-2 text-rose-500 hover:text-rose-800">✕</button>
+          </div>
+        )}
+
+        {/* Artisan Full Registration Banner */}
+        {roleMode === 'artisan' && (
+          <div className="bg-emerald-50/90 border border-emerald-200 p-3 rounded-2xl flex items-center justify-between text-xs text-[#0F766E] shadow-2xs">
+            <span className="font-semibold">New artisan in Akure?</span>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                navigate('/artisan-signup');
+              }}
+              className="font-bold underline hover:text-[#115E59] cursor-pointer flex items-center gap-1"
+            >
+              <span>Go to Full Signup Page</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
 

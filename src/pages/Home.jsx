@@ -57,7 +57,7 @@ export default function Home({
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans w-full">
       <Navbar
         onOpenPostJob={() => setIsPostTaskOpen(true)}
-        onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+        onOpenBecomePro={() => navigate('/artisan-signup')}
         currentUser={currentUser}
         onOpenAuthSelection={onOpenAuthSelection}
         onSignOut={onSignOut}
@@ -85,31 +85,31 @@ export default function Home({
           selectedDistrict={selectedDistrict}
           setSelectedDistrict={setSelectedDistrict}
           onSelectArtisan={(artisan) => setSelectedArtisan(artisan)}
-          onOpenBecomeTasker={() => setIsBecomeTaskerOpen(true)}
+          onOpenBecomeTasker={() => navigate('/artisan-signup')}
           limit={3}
         />
 
         <ValueShowcase
           onOpenPostJob={() => setIsPostTaskOpen(true)}
-          onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+          onOpenBecomePro={() => navigate('/artisan-signup')}
           onSelectCategory={handleSelectCategory}
         />
 
         <HowItWorks
           onOpenPostTask={() => setIsPostTaskOpen(true)}
-          onOpenBecomeTasker={() => setIsBecomeTaskerOpen(true)}
+          onOpenBecomeTasker={() => navigate('/artisan-signup')}
         />
 
         <AkureMapSection
           onSelectDistrict={handleSelectDistrict}
           isRegistered={isRegisteredArtisan}
-          onOpenRegisterModal={() => setIsBecomeTaskerOpen(true)}
+          onOpenRegisterModal={() => navigate('/artisan-signup')}
         />
       </main>
 
       <Footer
         onOpenPostJob={() => setIsPostTaskOpen(true)}
-        onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+        onOpenBecomePro={() => navigate('/artisan-signup')}
       />
 
       <PostTaskModal

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, ShieldCheck, Play, Phone, MessageSquare, TrendingUp, Smartphone, BookOpen, Sparkles } from 'lucide-react';
 
 export default function ValueShowcase({ onOpenPostJob, onOpenBecomePro, onSelectCategory }) {
@@ -106,13 +107,13 @@ export default function ValueShowcase({ onOpenPostJob, onOpenBecomePro, onSelect
             </div>
 
             <div className="pt-2">
-              <button
-                onClick={onOpenBecomePro}
-                className="px-6 py-3 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center gap-2"
+              <Link
+                to="/artisan-signup"
+                className="px-6 py-3 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm shadow-xs transition-all inline-flex items-center gap-2"
               >
                 <span>Join as an Artisan Free</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </Link>
             </div>
           </div>
 
@@ -233,7 +234,7 @@ export default function ValueShowcase({ onOpenPostJob, onOpenBecomePro, onSelect
             </div>
 
             {/* Guide 2 */}
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs hover:shadow-md transition-all group cursor-pointer" onClick={onOpenBecomePro}>
+            <Link to="/artisan-signup" className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs hover:shadow-md transition-all group block">
               <img
                 src="https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=600&auto=format&fit=crop&q=80"
                 alt="Guide 2"
@@ -248,7 +249,7 @@ export default function ValueShowcase({ onOpenPostJob, onOpenBecomePro, onSelect
                   Step-by-step guide for mechanics, plumbers, and carpenters to register and receive direct phone calls.
                 </p>
               </div>
-            </div>
+            </Link>
 
             {/* Guide 3 */}
             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs hover:shadow-md transition-all group cursor-pointer">
@@ -286,12 +287,12 @@ export default function ValueShowcase({ onOpenPostJob, onOpenBecomePro, onSelect
             >
               Post a Task Free
             </button>
-            <button
-              onClick={onOpenBecomePro}
-              className="px-6 py-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs sm:text-sm border border-slate-700 transition-all"
+            <Link
+              to="/artisan-signup"
+              className="px-6 py-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs sm:text-sm border border-slate-700 transition-all inline-flex items-center"
             >
               Become a Pro
-            </button>
+            </Link>
           </div>
         </div>
 

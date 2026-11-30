@@ -1,19 +1,73 @@
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+@import "tailwindcss";
+
+:root {
+  /* ==========================================================================
+     Akure HandiConnect Brand Color System
+     ========================================================================== */
+
+  /* Deep Navy Blue */
+  --brand-navy: #0A192F;
+  --brand-navy-light: #1E2E48;
+  --brand-navy-dark: #060D1A;
+
+  /* Brand Accent Orange */
+  --brand-orange: #EA580C;
+  --brand-orange-hover: #C2410C;
+  --brand-orange-light: #FFF7ED;
+
+  /* Light Neutral Backgrounds & Surfaces */
+  --brand-white: #FFFFFF;
+  --brand-neutral-bg: #F8FAFC;
+  --brand-neutral-card: #FFFFFF;
+  --brand-neutral-border: #E2E8F0;
+  --brand-neutral-muted: #64748B;
+
+  /* Verification & Success Green */
+  --brand-success: #16A34A;
+  --brand-success-light: #F0FDF4;
+
+  /* Base Application Variables */
+  --background: var(--brand-white);
+  --foreground: var(--brand-navy);
 }
 
-html, body, #root {
-  width: 100%;
-  min-height: 100vh;
-  margin: 0;
-  padding: 0;
-  overflow-x: hidden;
+@theme inline {
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-navy-light: var(--brand-navy-light);
+  --color-brand-navy-dark: var(--brand-navy-dark);
+
+  --color-brand-orange: var(--brand-orange);
+  --color-brand-orange-hover: var(--brand-orange-hover);
+  --color-brand-orange-light: var(--brand-orange-light);
+
+  --color-brand-neutral-bg: var(--brand-neutral-bg);
+  --color-brand-neutral-card: var(--brand-neutral-card);
+  --color-brand-neutral-border: var(--brand-neutral-border);
+  --color-brand-neutral-border-subtle: var(--brand-neutral-border);
+  --color-brand-neutral-muted: var(--brand-neutral-muted);
+
+  --color-brand-success: var(--brand-success);
+  --color-brand-success-light: var(--brand-success-light);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: #ffffff;
-  color: #0f172a;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

@@ -34,7 +34,7 @@ export default function ArtisansPage({
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans w-full">
       <Navbar
         onOpenPostJob={() => setIsPostTaskOpen(true)}
-        onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+        onOpenBecomePro={() => navigate('/artisan-signup')}
         currentUser={currentUser}
         onOpenAuthSelection={onOpenAuthSelection}
         onSignOut={onSignOut}
@@ -50,13 +50,13 @@ export default function ArtisansPage({
           selectedDistrict={selectedDistrict}
           setSelectedDistrict={setSelectedDistrict}
           onSelectArtisan={(artisan) => setSelectedArtisan(artisan)}
-          onOpenBecomeTasker={() => setIsBecomeTaskerOpen(true)}
+          onOpenBecomeTasker={() => navigate('/artisan-signup')}
         />
       </main>
 
       <Footer
         onOpenPostJob={() => setIsPostTaskOpen(true)}
-        onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+        onOpenBecomePro={() => navigate('/artisan-signup')}
       />
 
       <PostTaskModal

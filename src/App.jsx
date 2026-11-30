@@ -8,6 +8,7 @@ import ArtisanProfilePage from './pages/ArtisanProfilePage';
 import TasksPage from './pages/TasksPage';
 import ServicesPage from './pages/ServicesPage';
 import HowItWorksPage from './pages/HowItWorksPage';
+import ArtisanSignupPage from './pages/ArtisanSignupPage';
 
 import AuthSelectionModal from './components/AuthSelectionModal';
 import AuthModal from './components/AuthModal';
@@ -171,8 +172,7 @@ function AppContent() {
 
   const handleSelectArtisanPath = () => {
     setIsAuthSelectionOpen(false);
-    setAuthModalMode('signup-artisan');
-    setIsAuthModalOpen(true);
+    navigate('/artisan-signup');
   };
 
   const handleOpenSignIn = () => {
@@ -374,6 +374,32 @@ function AppContent() {
               onRegisterArtisan={handleRegisterArtisan}
               onOpenAuthSelection={() => setIsAuthSelectionOpen(true)}
               onSignOut={handleSignOut}
+            />
+          }
+        />
+        <Route
+          path="/artisan-signup"
+          element={
+            <ArtisanSignupPage
+              currentUser={currentUser}
+              onRegisterArtisan={handleRegisterArtisan}
+              onAuthenticate={handleAuthenticate}
+              onOpenAuthSelection={() => setIsAuthSelectionOpen(true)}
+              onSignOut={handleSignOut}
+              onPublishTask={handlePublishTask}
+            />
+          }
+        />
+        <Route
+          path="/signup-artisan"
+          element={
+            <ArtisanSignupPage
+              currentUser={currentUser}
+              onRegisterArtisan={handleRegisterArtisan}
+              onAuthenticate={handleAuthenticate}
+              onOpenAuthSelection={() => setIsAuthSelectionOpen(true)}
+              onSignOut={handleSignOut}
+              onPublishTask={handlePublishTask}
             />
           }
         />

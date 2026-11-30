@@ -56,12 +56,12 @@ export default function ArtisansDirectory({
           </p>
         </div>
 
-        <button
-          onClick={onOpenBecomeTasker}
-          className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold transition-all cursor-pointer"
+        <Link
+          to="/artisan-signup"
+          className="px-4 py-2 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer"
         >
-          + Join as an Artisan
-        </button>
+          <span>+ Join as an Artisan</span>
+        </Link>
       </div>
 
       {/* Filter Bar */}

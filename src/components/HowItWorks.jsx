@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { PlusCircle, MessageSquareQuote, CheckCircle2, ArrowRight } from 'lucide-react';
 
 export default function HowItWorks({ onOpenPostTask, onOpenBecomeTasker }) {
@@ -82,12 +83,12 @@ export default function HowItWorks({ onOpenPostTask, onOpenBecomeTasker }) {
               List your services, connect with local clients, and build your reputation on Akure HandiConnect.
             </p>
           </div>
-          <button
-            onClick={onOpenBecomeTasker}
-            className="whitespace-nowrap px-6 py-3 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all"
+          <Link
+            to="/artisan-signup"
+            className="whitespace-nowrap px-6 py-3 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all inline-flex items-center"
           >
             Register as a Pro
-          </button>
+          </Link>
         </div>
 
       </div>

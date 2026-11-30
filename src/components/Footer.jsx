@@ -62,9 +62,9 @@ export default function Footer({ onOpenPostJob, onOpenBecomePro }) {
             <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">For Professionals</h4>
             <ul className="space-y-2 font-normal text-slate-400">
               <li>
-                <button onClick={onOpenBecomePro} className="hover:text-white transition-colors cursor-pointer">
+                <Link to="/artisan-signup" className="hover:text-white transition-colors">
                   Register as an Artisan Free
-                </button>
+                </Link>
               </li>
               <li>
                 <Link to="/how-it-works" className="hover:text-white transition-colors">

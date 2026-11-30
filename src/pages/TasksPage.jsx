@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import TaskBoard from '../components/TaskBoard';
@@ -21,6 +22,7 @@ export default function TasksPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedJobForOffer, setSelectedJobForOffer] = useState(null);
 
+  const navigate = useNavigate();
   const [isPostTaskOpen, setIsPostTaskOpen] = useState(false);
   const isArtisanRole = currentUser?.role === 'artisan' || isRegisteredArtisan;
 
@@ -28,7 +30,7 @@ export default function TasksPage({
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans w-full">
       <Navbar
         onOpenPostJob={() => setIsPostTaskOpen(true)}
-        onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+        onOpenBecomePro={() => navigate('/artisan-signup')}
         currentUser={currentUser}
         onOpenAuthSelection={onOpenAuthSelection}
         onSignOut={onSignOut}
@@ -59,12 +61,12 @@ export default function TasksPage({
                 The live job board is exclusively available for registered artisans. Join 500+ electricians, plumbers, generator mechanics, and builders in Akure to view client requests and submit quotes directly!
               </p>
               <div className="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3">
-                <button
-                  onClick={() => setIsBecomeTaskerOpen(true)}
-                  className="w-full sm:w-auto px-7 py-3 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-bold text-xs sm:text-sm shadow-xs transition-all"
+                <Link
+                  to="/artisan-signup"
+                  className="w-full sm:w-auto px-7 py-3 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-bold text-xs sm:text-sm shadow-xs transition-all inline-flex items-center justify-center"
                 >
                   Register as an Artisan Free
-                </button>
+                </Link>
               </div>
             </div>
           </div>

@@ -20,20 +20,20 @@ export default function HowItWorksPage({ onPublishTask, onRegisterArtisan }) {
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans w-full">
       <Navbar
         onOpenPostJob={() => setIsPostTaskOpen(true)}
-        onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+        onOpenBecomePro={() => navigate('/artisan-signup')}
       />
 
       <main className="flex-grow">
         <HowItWorks
           onOpenPostTask={() => setIsPostTaskOpen(true)}
-          onOpenBecomeTasker={() => setIsBecomeTaskerOpen(true)}
+          onOpenBecomeTasker={() => navigate('/artisan-signup')}
         />
         <AkureMapSection onSelectDistrict={handleSelectDistrict} />
       </main>
 
       <Footer
         onOpenPostJob={() => setIsPostTaskOpen(true)}
-        onOpenBecomePro={() => setIsBecomeTaskerOpen(true)}
+        onOpenBecomePro={() => navigate('/artisan-signup')}
       />
 
       <PostTaskModal
