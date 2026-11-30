@@ -975,6 +975,20 @@ export default function App() {
                   </div>
                 </button>
               </div>
+
+              <p className="text-center text-[13px] text-[#64748B] pt-2">
+                Already have an account?{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError(null);
+                    handleNavigate("signin");
+                  }}
+                  className="font-bold text-[#EA580C] hover:underline cursor-pointer"
+                >
+                  Sign In
+                </button>
+              </p>
             </div>
           </div>
         )}
@@ -1083,6 +1097,20 @@ export default function App() {
                     {authLoading ? "Creating Account..." : "Create Client Account"}
                   </button>
                 </form>
+
+                <p className="text-center text-[13px] text-[#64748B]">
+                  Already have an account?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthError(null);
+                      handleNavigate("signin");
+                    }}
+                    className="font-bold text-[#EA580C] hover:underline cursor-pointer"
+                  >
+                    Sign In
+                  </button>
+                </p>
               </div>
             </div>
           </div>
@@ -1205,6 +1233,20 @@ export default function App() {
                     {authLoading ? "Creating Artisan Account..." : "Join as Artisan Pro"}
                   </button>
                 </form>
+
+                <p className="text-center text-[13px] text-[#64748B]">
+                  Already have an account?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthError(null);
+                      handleNavigate("signin");
+                    }}
+                    className="font-bold text-[#EA580C] hover:underline cursor-pointer"
+                  >
+                    Sign In
+                  </button>
+                </p>
               </div>
             </div>
           </div>
