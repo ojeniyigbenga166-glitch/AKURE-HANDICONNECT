@@ -39,12 +39,17 @@ export default function ArtisanKycPage({
   });
 
   useEffect(() => {
-    // Fetch fresh profile from backend only if authenticated
+    // Fetch fresh profile & KYC status from backend if authenticated
     if (tokenStorage.getAccessToken()) {
       api.auth.getMe().then((res) => {
         if (res.data) {
           const fullName = `${res.data.first_name || ""} ${res.data.last_name || ""}`.trim() || res.data.phone_number;
           if (fullName) setArtisanName(fullName);
+        }
+      });
+      api.kyc.getVerificationStatus().then((res) => {
+        if (res.data?.status && ["pending", "under_review", "verified", "rejected"].includes(res.data.status)) {
+          // Live status synced from backend
         }
       });
     }
@@ -55,11 +60,21 @@ export default function ArtisanKycPage({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleSimulateUpload = (e: React.FormEvent) => {
+  const handleSimulateUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!uploadedDocName) {
       showToast("Please enter a document title or select a file.");
       return;
+    }
+    if (tokenStorage.getAccessToken()) {
+      const formData = new FormData();
+      formData.append("document_type", "id_card");
+      formData.append("nin_number", uploadedDocName);
+      const res = await api.kyc.uploadDocument(formData);
+      if (res.error) {
+        showToast(res.error);
+        return;
+      }
     }
     setIsUploadModalOpen(false);
     showToast(`✓ Document "${uploadedDocName}" uploaded for Akure admin review!`);

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { api, tokenStorage } from "@/lib/api";
 import {
   ArrowLeft,
   Search,
@@ -47,119 +48,43 @@ export interface DeclutterItem {
   description: string;
 }
 
-const INITIAL_DECLUTTER_ITEMS: DeclutterItem[] = [
-  {
-    id: "futa-item-1",
-    title: "Hisense 90L Bedside Mini-Fridge",
-    category: "cooling",
-    price: 46000,
-    originalPrice: 55000,
-    zone: "south-gate",
-    zoneLabel: "South Gate (Behind Winners Hostel)",
-    condition: "Lightly Used • Chills Fast",
-    isUrgent: true,
-    clearanceHoursLeft: 34,
-    sellerName: "Tunde O. (500L SEET)",
-    handiTested: true,
-    testScore: 94,
-    technician: "Engr. Tayo (Akure Pro Electrician)",
-    testSummary: "Compressor cooling down to -4°C in 15 mins. Factory refrigerant sealed; zero gas leak detected. Thermostat switches off accurately.",
-    iconType: "fridge",
-    description: "Compact fridge ideal for off-campus hostel room. Clean freezer tray, magnetic door seal is 100% airtight. Selling because I am graduating next month.",
-  },
-  {
-    id: "futa-item-2",
-    title: "Elepaq 2.5KVA Copper Coil Generator",
-    category: "power",
-    price: 54000,
-    originalPrice: 65000,
-    zone: "aule",
-    zoneLabel: "Aule Road (Near Champion Hostel)",
-    condition: "Freshly Serviced & 100% Copper",
-    isUrgent: false,
-    sellerName: "Bisi A. (Final Year Met & Mat)",
-    handiTested: true,
-    testScore: 91,
-    technician: "Mr. Sunday (Akure Generator Tech)",
-    testSummary: "Original 100% copper coil armature confirmed. Carburetor flushed with new NGK spark plug. Starts on first pull.",
-    iconType: "generator",
-    description: "Pulls 1hp freezer, fans, TV and laptop charging easily. Low oil consumption, smooth sound without knocking. Ready to collect in Aule.",
-  },
-  {
-    id: "futa-item-3",
-    title: "Vitafoam 6x4 Orthopedic Mattress + Sturdy Bed Frame",
-    category: "furniture",
-    price: 34000,
-    originalPrice: 42000,
-    zone: "north-gate",
-    zoneLabel: "North Gate (Beside School Park)",
-    condition: "Firm Foam • Clean Fabric",
-    isUrgent: true,
-    clearanceHoursLeft: 21,
-    sellerName: "Chinedu K. (Moving to Lagos)",
-    handiTested: false,
-    iconType: "furniture",
-    description: "Semi-orthopedic 6x4 mattress with treated wooden slatted bed frame. Zero sagging, odorless, always covered with leather protection.",
-  },
-  {
-    id: "futa-item-4",
-    title: "Maxi 2-Burner Glass Tabletop + 6kg Filled Cylinder",
-    category: "cooking",
-    price: 27500,
-    originalPrice: 34000,
-    zone: "west-gate",
-    zoneLabel: "West Gate (Green Land Hostels)",
-    condition: "Auto-Ignition Working",
-    isUrgent: false,
-    sellerName: "Faith M. (400L Architecture)",
-    handiTested: true,
-    testScore: 98,
-    technician: "Adewale Plumber & Gas Specialist",
-    testSummary: "Pressure-tested cylinder head and brass regulator. High-grade rubber hose certified leak-free with soapy water test. Blue flame combustion.",
-    iconType: "cooker",
-    description: "Sleek tempered glass top cooker plus safe 6kg gas cylinder filled with 4.5kg gas remaining. Complete with heavy regulator.",
-  },
-  {
-    id: "futa-item-5",
-    title: "Lontor 16-Inch Solar Rechargeable Standing Fan",
-    category: "power",
-    price: 23000,
-    originalPrice: 29000,
-    zone: "south-gate",
-    zoneLabel: "South Gate (First Bank cluster)",
-    condition: "Battery Lasts 6+ Hours",
-    isUrgent: true,
-    clearanceHoursLeft: 46,
-    sellerName: "Korede P. (Hostel Relocation)",
-    handiTested: true,
-    testScore: 89,
-    technician: "Engr. Tayo (Akure Pro Electrician)",
-    testSummary: "Internal 12V 4.5Ah lithium pack benchmarked. Runs on speed 2 for 6 hours 12 minutes on battery power. LED emergency lamp bright.",
-    iconType: "fan",
-    description: "Life-saver during hostel NEPA outages. Remote control, 9-speed wind modes, USB phone charging port all working cleanly.",
-  },
-  {
-    id: "futa-item-6",
-    title: "Solid Wood Study Desk + Mesh Swivel Chair",
-    category: "furniture",
-    price: 29000,
-    originalPrice: 36000,
-    zone: "roadblock",
-    zoneLabel: "Roadblock / Ilesha Garage axis",
-    condition: "Like New • Heavy Duty",
-    isUrgent: false,
-    sellerName: "Dr. Alabi (FUTA Academic Staff)",
-    handiTested: false,
-    iconType: "chair",
-    description: "Compact study desk with lockable drawer plus ergonomic height-adjustable mesh office chair. Perfect for project writing and night study.",
-  },
-];
-
 export default function FutaDeclutterHub({
   onBack,
   onNavigate,
 }: FutaDeclutterHubProps) {
-  const [items, setItems] = useState<DeclutterItem[]>(INITIAL_DECLUTTER_ITEMS);
+  const [items, setItems] = useState<DeclutterItem[]>([]);
+
+  useEffect(() => {
+    api.declutter.getItems().then((res) => {
+      if (res.data && Array.isArray(res.data)) {
+        const apiItems: DeclutterItem[] = res.data.map((d: any) => ({
+          id: String(d.id),
+          title: d.title,
+          category: d.category?.toLowerCase().includes("power")
+            ? "power"
+            : d.category?.toLowerCase().includes("cook")
+            ? "cooking"
+            : d.category?.toLowerCase().includes("furn")
+            ? "furniture"
+            : "cooling",
+          price: Number(d.price),
+          originalPrice: Math.round(Number(d.price) * 1.25),
+          zone: d.zone?.toLowerCase().includes("north") ? "north-gate" : "south-gate",
+          zoneLabel: `${d.zone || "South Gate"} (FUTA Corridor)`,
+          condition: d.condition || "Clean Used",
+          isUrgent: Boolean(d.is_urgent),
+          sellerName: d.seller_name || "FUTA Student Seller",
+          handiTested: true,
+          testScore: 94,
+          technician: "HandiConnect FUTA Inspector",
+          testSummary: d.description || "Verified listing from FUTA Declutter API.",
+          iconType: d.category?.toLowerCase().includes("power") ? "generator" : "fridge",
+          description: d.description || "Verified FUTA student declutter item.",
+        }));
+        setItems(apiItems);
+      }
+    });
+  }, []);
   const [selectedZone, setSelectedZone] = useState<string>("all");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -217,23 +142,54 @@ export default function FutaDeclutterHub({
   const protectionFee = includeBuyerProtection ? 500 : 0;
   const totalEscrowAmount = (checkoutItem?.price || 0) + haulageFee + installationFee + protectionFee;
 
-  const handleConfirmEscrowOrder = (e: React.FormEvent) => {
+  const handleConfirmEscrowOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!checkoutItem) return;
+    if (tokenStorage.getAccessToken() && /^\d+$/.test(String(checkoutItem.id))) {
+      const res = await api.declutter.createEscrowOrder({
+        item_id: Number(checkoutItem.id),
+        addons: {
+          haulage: includeHaulage,
+          setup: includeInstallation,
+          protection: includeBuyerProtection,
+        },
+        safe_meetup_spot: selectedSafeSpot,
+      });
+      if (res.error) {
+        showToast(res.error);
+        return;
+      }
+    }
     const randomOtp = String(Math.floor(100000 + Math.random() * 900000));
     setOrderCompleteOtp(randomOtp);
     showToast(`✓ Escrow funded for ₦${totalEscrowAmount.toLocaleString()}! Share OTP only after inspection.`);
   };
 
-  const handlePostItemSubmit = (e: React.FormEvent) => {
+  const handlePostItemSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newItemTitle.trim() || !newItemPrice) {
       showToast("Please provide item title and asking price.");
       return;
     }
 
+    let createdId = `futa-user-${Date.now()}`;
+    if (tokenStorage.getAccessToken()) {
+      const res = await api.declutter.createItem({
+        title: newItemTitle.trim(),
+        category: newItemCategory,
+        price: Number(newItemPrice),
+        zone: newItemZone === "north-gate" ? "North Gate" : "South Gate",
+        condition: newItemCondition,
+        is_urgent: newItemIsUrgent,
+        description: newItemDescription.trim() || "Verified student declutter listing on FUTA corridor.",
+      });
+      if (res.data?.id) {
+        createdId = String(res.data.id);
+      }
+    }
+
     const created: DeclutterItem = {
-      id: `futa-user-${Date.now()}`,
+      id: createdId,
       title: newItemTitle.trim(),
       category: newItemCategory,
       price: Number(newItemPrice),

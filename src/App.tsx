@@ -53,7 +53,7 @@ type ScreenState =
   | "signup-artisan";
 
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState<ScreenState>("client-dashboard");
+  const [currentScreen, setCurrentScreen] = useState<ScreenState>("welcome");
   const [selectedServiceCategory, setSelectedServiceCategory] = useState<{
     id: string | number;
     name: string;
@@ -248,7 +248,7 @@ export default function App() {
           {/* Brand Logo */}
           <button
             type="button"
-            onClick={() => handleNavigate("client-dashboard")}
+            onClick={() => handleNavigate("welcome")}
             className="flex items-center gap-2.5 cursor-pointer group shrink-0"
           >
             <img
@@ -267,43 +267,52 @@ export default function App() {
           </button>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden md:flex items-center gap-1.5">
+          <nav className="hidden md:flex items-center gap-1">
             <button
               type="button"
-              onClick={() => handleNavigate("client-dashboard")}
-              className={`px-3.5 py-2 rounded-xl text-[13px] font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                currentScreen === "client-dashboard"
-                  ? "bg-[#FFF7ED] text-[#EA580C] font-bold"
-                  : "text-[#0A192F]/80 hover:bg-[#F8FAFC] hover:text-[#0A192F]"
+              onClick={() => handleNavigate("welcome")}
+              className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                currentScreen === "welcome"
+                  ? "text-[#EA580C] font-bold"
+                  : "text-[#475569] hover:text-[#0A192F] font-medium"
               }`}
             >
-              <HomeIcon className="w-4 h-4" />
               <span>Home</span>
             </button>
 
             <button
               type="button"
-              onClick={() => handleNavigate("services")}
-              className={`px-3.5 py-2 rounded-xl text-[13px] font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                currentScreen === "services" || currentScreen === "artisan-detail"
-                  ? "bg-[#FFF7ED] text-[#EA580C] font-bold"
-                  : "text-[#0A192F]/80 hover:bg-[#F8FAFC] hover:text-[#0A192F]"
+              onClick={() => handleNavigate("client-dashboard")}
+              className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                currentScreen === "client-dashboard"
+                  ? "text-[#EA580C] font-bold"
+                  : "text-[#475569] hover:text-[#0A192F] font-medium"
               }`}
             >
-              <Wrench className="w-4 h-4" />
+              <span>Marketplace</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigate("services")}
+              className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                currentScreen === "services" || currentScreen === "artisan-detail"
+                  ? "text-[#EA580C] font-bold"
+                  : "text-[#475569] hover:text-[#0A192F] font-medium"
+              }`}
+            >
               <span>Services</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleNavigate("futa-declutter")}
-              className={`px-3.5 py-2 rounded-xl text-[13px] font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1.5 cursor-pointer ${
                 currentScreen === "futa-declutter"
-                  ? "bg-[#FFF7ED] text-[#EA580C] font-bold"
-                  : "text-[#0A192F]/80 hover:bg-[#F8FAFC] hover:text-[#0A192F]"
+                  ? "text-[#EA580C] font-bold"
+                  : "text-[#475569] hover:text-[#0A192F] font-medium"
               }`}
             >
-              <ShoppingBag className="w-4 h-4" />
               <span>FUTA Declutter</span>
             </button>
 
@@ -312,15 +321,14 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsArtisanMenuOpen((v) => !v)}
-                className={`px-3.5 py-2 rounded-xl text-[13px] font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1 cursor-pointer ${
                   isArtisanScreen
-                    ? "bg-[#0A192F] text-white font-bold"
-                    : "text-[#0A192F]/80 hover:bg-[#F8FAFC] hover:text-[#0A192F]"
+                    ? "text-[#0A192F] font-bold bg-[#F1F5F9]"
+                    : "text-[#475569] hover:text-[#0A192F] font-medium"
                 }`}
               >
-                <Briefcase className="w-4 h-4" />
                 <span>Artisan Pro</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-75" />
+                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
               </button>
 
               {isArtisanMenuOpen && (
@@ -554,48 +562,34 @@ export default function App() {
             AUTH & ONBOARDING WEBSITE VIEWS
             =================================================================== */}
         {currentScreen === "welcome" && (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 space-y-10">
-            {/* Desktop Split Hero */}
-            <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-6 sm:p-10 lg:p-12">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 space-y-12">
+            {/* 1. Editorial Hero Section */}
+            <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center bg-white rounded-2xl border border-[#E2E8F0] p-6 sm:p-10 lg:p-12">
               <div className="lg:col-span-7 space-y-6">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF7ED] border border-[#EA580C]/20 text-[#EA580C] text-[12px] font-bold">
+                <div className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#EA580C]">
                   <MapPin className="w-3.5 h-3.5" />
-                  <span>Serving Akure, Ondo State</span>
+                  <span>Akure Metro, Ondo State</span>
                 </div>
 
-                <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold text-[#0A192F] leading-[1.12] tracking-tight">
-                  Reliable, Verified <span className="text-[#EA580C]">Artisans</span> at Your Doorstep.
+                <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold text-[#0A192F] leading-[1.1] tracking-tight">
+                  Connecting Akure Homes &amp; Students with Verified Local Artisans.
                 </h1>
 
                 <p className="text-[15.5px] text-[#64748B] leading-relaxed max-w-2xl">
-                  Connect with background-checked plumbers, electricians, AC &amp; generator technicians, and skilled tradespeople across Alagbaka, Ijapo, FUTA, and Oba Ile.
+                  Akure HandiConnect is a trusted local services marketplace. Whether you need an electrician in Alagbaka, a plumber in Ijapo, a generator technician near FUTA, or a safe student declutter escrow—we match you with vetted professionals in minutes.
                 </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="flex items-center gap-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-[12.5px] font-semibold text-[#0A192F]">
-                    <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
-                    <span>NIN &amp; KYC Verified</span>
-                  </div>
-                  <div className="flex items-center gap-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-[12.5px] font-semibold text-[#0A192F]">
-                    <Zap className="w-4 h-4 text-[#EA580C] shrink-0" />
-                    <span>15-Min Avg Response</span>
-                  </div>
-                  <div className="flex items-center gap-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-[12.5px] font-semibold text-[#0A192F]">
-                    <Paintbrush className="w-4 h-4 text-[#0A192F] shrink-0" />
-                    <span>15+ Local Trades</span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3 pt-2">
+                <div className="flex flex-wrap items-center gap-3 pt-1">
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedRole("client");
                       handleNavigate("signup-client");
                     }}
-                    className="px-6 py-3.5 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-[14.5px] shadow-md flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="px-6 py-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[14.5px] flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
-                    <span>Hire an Artisan</span>
+                    <User className="w-4 h-4" />
+                    <span>Register as a Client</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                   <button
@@ -604,38 +598,53 @@ export default function App() {
                       setSelectedRole("artisan");
                       handleNavigate("signup-artisan");
                     }}
-                    className="px-6 py-3.5 rounded-2xl bg-[#0A192F] hover:bg-[#1E2E48] text-white font-bold text-[14.5px] flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="px-6 py-3.5 rounded-xl bg-[#0A192F] hover:bg-[#1E2E48] text-white font-semibold text-[14.5px] flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <Briefcase className="w-4 h-4" />
-                    <span>Join as Artisan Pro</span>
+                    <span>Register as an Artisan</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleNavigate("client-dashboard")}
-                    className="px-5 py-3.5 rounded-2xl border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0A192F] font-bold text-[14px] cursor-pointer transition-colors"
+                    className="px-5 py-3.5 rounded-xl border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0A192F] font-semibold text-[14px] cursor-pointer transition-colors"
                   >
-                    Explore Marketplace
+                    Browse Marketplace
                   </button>
+                </div>
+
+                <div className="pt-3 border-t border-[#E2E8F0] grid grid-cols-3 gap-4 text-left max-w-lg tabular-nums">
+                  <div>
+                    <p className="text-[18px] font-extrabold text-[#0A192F]">180+</p>
+                    <p className="text-[12px] text-[#64748B]">NIN-Verified Pros</p>
+                  </div>
+                  <div>
+                    <p className="text-[18px] font-extrabold text-[#EA580C]">15 mins</p>
+                    <p className="text-[12px] text-[#64748B]">Avg. Quote Time</p>
+                  </div>
+                  <div>
+                    <p className="text-[18px] font-extrabold text-[#0A192F]">8+ Areas</p>
+                    <p className="text-[12px] text-[#64748B]">Across Akure</p>
+                  </div>
                 </div>
               </div>
 
               <div className="lg:col-span-5">
-                <div className="relative rounded-3xl overflow-hidden bg-[#0A192F] aspect-[4/3] shadow-xl border border-[#E2E8F0]">
+                <div className="relative rounded-2xl overflow-hidden bg-[#0A192F] aspect-[4/3] border border-[#E2E8F0]">
                   <img
                     src="/images/artisan-hero.jpg"
                     alt="Verified Artisan in Akure"
-                    className="w-full h-full object-cover opacity-90"
+                    className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0A192F]/90 via-transparent to-transparent" />
-                  <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between text-white">
+                  <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-white">
                     <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#FF8617]">
-                        Featured Pro • Alagbaka
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FF8617]">
+                        Featured Pro · Alagbaka
                       </p>
-                      <p className="text-lg font-extrabold">Samuel Adekunle</p>
+                      <p className="text-lg font-bold">Samuel Adekunle</p>
                       <p className="text-[12.5px] text-white/80">Master Electrician &amp; Solar Installer</p>
                     </div>
-                    <span className="px-3 py-1 rounded-full bg-[#16A34A] text-white text-[11.5px] font-bold shrink-0">
+                    <span className="text-[12px] font-bold text-[#34D399] tabular-nums">
                       4.9 ★ Verified
                     </span>
                   </div>
@@ -643,34 +652,128 @@ export default function App() {
               </div>
             </div>
 
-            {/* Desktop 3-Column How It Works Row */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-2 shadow-2xs">
-                <span className="inline-flex w-8 h-8 rounded-xl bg-[#FFF7ED] text-[#EA580C] font-extrabold text-[14px] items-center justify-center">
-                  1
+            {/* 2. What We Do */}
+            <div className="space-y-5">
+              <div className="max-w-2xl">
+                <span className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#EA580C]">
+                  What We Do
                 </span>
-                <h3 className="text-[16px] font-extrabold text-[#0A192F]">Post a Task or Pick a Trade</h3>
-                <p className="text-[13px] text-[#64748B] leading-relaxed">
-                  Describe what needs fixing in your home, hostel, or office—from plumbing leaks to inverter wiring.
-                </p>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0A192F] tracking-tight mt-1">
+                  Built for everyday repairs, skilled work, and campus living in Akure.
+                </h2>
               </div>
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-2 shadow-2xs">
-                <span className="inline-flex w-8 h-8 rounded-xl bg-[#EEF4FE] text-[#2563EB] font-extrabold text-[14px] items-center justify-center">
-                  2
-                </span>
-                <h3 className="text-[16px] font-extrabold text-[#0A192F]">Compare Verified Quotes</h3>
-                <p className="text-[13px] text-[#64748B] leading-relaxed">
-                  Receive transparent bids from KYC-checked Akure artisans with ratings, reviews, and arrival ETAs.
-                </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 space-y-2.5">
+                  <Wrench className="w-5 h-5 text-[#EA580C]" />
+                  <h3 className="text-[16px] font-bold text-[#0A192F]">On-Demand Home &amp; Office Repairs</h3>
+                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
+                    Book vetted plumbers, electricians, generator mechanics, AC technicians, carpenters, and painters without relying on random roadside referrals.
+                  </p>
+                </div>
+                <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 space-y-2.5">
+                  <ShieldCheck className="w-5 h-5 text-[#16A34A]" />
+                  <h3 className="text-[16px] font-bold text-[#0A192F]">NIN &amp; Trade Verification</h3>
+                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
+                    Every Artisan Pro completes identity and trade KYC checks before receiving leads, giving Akure households and businesses real peace of mind.
+                  </p>
+                </div>
+                <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 space-y-2.5">
+                  <ShoppingBag className="w-5 h-5 text-[#0A192F]" />
+                  <h3 className="text-[16px] font-bold text-[#0A192F]">FUTA Campus Declutter Escrow</h3>
+                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
+                    Students around South Gate &amp; North Gate can safely buy and sell used fridges, generators, and furniture with optional technician testing &amp; Keke haulage.
+                  </p>
+                </div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-2 shadow-2xs">
-                <span className="inline-flex w-8 h-8 rounded-xl bg-[#F0FDF4] text-[#16A34A] font-extrabold text-[14px] items-center justify-center">
-                  3
+            </div>
+
+            {/* 3. How It Works */}
+            <div className="border-y border-[#E2E8F0] py-10 space-y-6">
+              <div>
+                <span className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#EA580C]">
+                  How It Works
                 </span>
-                <h3 className="text-[16px] font-extrabold text-[#0A192F]">Get It Done &amp; Rate</h3>
-                <p className="text-[13px] text-[#64748B] leading-relaxed">
-                  Chat directly, track job completion, and pay with confidence across Alagbaka, Ijapo, FUTA &amp; Oba Ile.
-                </p>
+                <h2 className="text-2xl font-extrabold text-[#0A192F] tracking-tight mt-1">
+                  From request to completed job in three steps
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="space-y-2">
+                  <span className="text-[13px] font-bold text-[#EA580C] tabular-nums">01</span>
+                  <h3 className="text-[16px] font-bold text-[#0A192F]">Post a Task or Pick a Trade</h3>
+                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
+                    Describe what needs fixing in your home, hostel, or office—from plumbing leaks to inverter wiring.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <span className="text-[13px] font-bold text-[#EA580C] tabular-nums">02</span>
+                  <h3 className="text-[16px] font-bold text-[#0A192F]">Compare Verified Quotes</h3>
+                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
+                    Receive transparent bids from KYC-checked Akure artisans with ratings, reviews, and arrival ETAs.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <span className="text-[13px] font-bold text-[#EA580C] tabular-nums">03</span>
+                  <h3 className="text-[16px] font-bold text-[#0A192F]">Get It Done &amp; Rate</h3>
+                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
+                    Chat directly, track job completion, and pay safely across Alagbaka, Ijapo, FUTA, and Oba Ile.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Choose Your Path CTA */}
+            <div className="grid md:grid-cols-2 gap-6">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-7 flex flex-col justify-between gap-6">
+                <div className="space-y-2">
+                  <span className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#EA580C]">
+                    For Residents &amp; Businesses
+                  </span>
+                  <h3 className="text-xl font-extrabold text-[#0A192F]">
+                    Need a trusted hand today?
+                  </h3>
+                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
+                    Create a free client account to post jobs, compare quotes from nearby Akure pros, and track bookings.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedRole("client");
+                    handleNavigate("signup-client");
+                  }}
+                  className="self-start px-5 py-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[13.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <span>Register as a Client</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="bg-[#0A192F] rounded-2xl p-7 text-white flex flex-col justify-between gap-6">
+                <div className="space-y-2">
+                  <span className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#FF8617]">
+                    For Skilled Tradespeople
+                  </span>
+                  <h3 className="text-xl font-extrabold text-white">
+                    Ready to win more jobs in Akure?
+                  </h3>
+                  <p className="text-[13.5px] text-white/75 leading-relaxed">
+                    Register as an Artisan Pro, complete your KYC verification, send quotes to local clients, and track payouts in your wallet.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedRole("artisan");
+                    handleNavigate("signup-artisan");
+                  }}
+                  className="self-start px-5 py-3 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0A192F] font-semibold text-[13.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <span>Register as an Artisan</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </div>
             </div>
           </div>

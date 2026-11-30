@@ -110,68 +110,17 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
   const [activeConversation, setActiveConversation] = useState<ConversationItem | null>(null);
   const [newMessageText, setNewMessageText] = useState("");
 
-  const [conversations, setConversations] = useState<ConversationItem[]>([
-    {
-      id: "conv-1",
-      proName: "Samuel Adekunle",
-      trade: "Plumbing Pro",
-      area: "Alagbaka, Akure",
-      avatar: "/images/samuel-adekunle.jpg",
-      online: true,
-      unread: 1,
-      phone: "08034567890",
-      lastMessage: "I have got the 2-inch PVC pressure fittings and I am en route.",
-      lastTime: "10:42 AM",
-      messages: [
-        { id: "m1", sender: "me", text: "Hello Samuel, when can you inspect the kitchen sink leak at Alagbaka?", time: "10:30 AM" },
-        { id: "m2", sender: "pro", text: "Good morning! I am finishing a quick job nearby in GRA. I can be there in 20 minutes.", time: "10:35 AM" },
-        { id: "m3", sender: "me", text: "Great, please bring standard 2-inch pipe connectors.", time: "10:38 AM" },
-        { id: "m4", sender: "pro", text: "I have got the 2-inch PVC pressure fittings and I am en route.", time: "10:42 AM" },
-      ],
-    },
-    {
-      id: "conv-2",
-      proName: "Tunde Balogun",
-      trade: "Master Pipe Fitter",
-      area: "Oba-Ile, Akure",
-      avatar: "/images/hero-artisan.jpg",
-      online: false,
-      unread: 0,
-      phone: "08123456789",
-      lastMessage: "Can you send a photo of the main stopcock valve before I arrive?",
-      lastTime: "Yesterday",
-      messages: [
-        { id: "t1", sender: "me", text: "Hi Tunde, saw your quote on my borehole pipe job.", time: "Yesterday, 3:15 PM" },
-        { id: "t2", sender: "pro", text: "Can you send a photo of the main stopcock valve before I arrive?", time: "Yesterday, 3:20 PM" },
-      ],
-    },
-    {
-      id: "conv-3",
-      proName: "Akure HandiConnect Support",
-      trade: "Emergency Dispatch",
-      area: "Official Care Desk",
-      avatar: "/images/hero-artisan.jpg",
-      online: true,
-      unread: 0,
-      phone: "0800-AKURE-HANDII",
-      lastMessage: "Your emergency plumbing dispatch request has been verified.",
-      lastTime: "Oct 28",
-      messages: [
-        { id: "s1", sender: "pro", text: "Welcome to Akure HandiConnect! All artisans in our network are vetted with NIN and physical address verifications across Ondo State.", time: "Oct 28, 9:00 AM" },
-        { id: "s2", sender: "pro", text: "Your emergency plumbing dispatch request has been verified.", time: "Oct 28, 9:05 AM" },
-      ],
-    },
-  ]);
+  const [conversations, setConversations] = useState<ConversationItem[]>([]);
 
   // Profile States
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({
-    fullName: "Bisi Akande",
-    phone: "0803 123 4567",
-    email: "bisi.akande@akurehandii.ng",
-    district: "Alagbaka, Akure",
-    address: "Plot 14, Alagbaka GRA Extension, Akure",
+    fullName: "",
+    phone: "",
+    email: "",
+    district: "Akure, ONDO",
+    address: "",
   });
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
@@ -287,10 +236,12 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
           name: artisan.full_name || artisan.business_name || "Verified Pro",
           trade: artisan.category?.name || "Artisan Pro",
           rating: 4.9,
-          reviewsCount: 24,
-          image: idx % 2 === 0 ? "/images/hero-artisan.jpg" : "/images/samuel-adekunle.jpg",
-          area: artisan.district?.name || "Akure",
-          verified: true,
+          reviewsCount: Number(artisan.reviews_count ?? 0),
+          rating: Number(artisan.rating ?? 4.8),
+          trade: artisan.primary_category_name || artisan.category?.name || "Artisan Pro",
+          image: artisan.avatar_url || (idx % 2 === 0 ? "/images/hero-artisan.jpg" : "/images/samuel-adekunle.jpg"),
+          area: artisan.district_name || artisan.district?.name || "Akure",
+          verified: Boolean(artisan.is_verified),
         }));
         setTopArtisans(liveList);
       } else {
@@ -298,8 +249,41 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
       }
     });
 
-    // 4. Load client's live bookings
+    // 4. Load client's live bookings, profile & conversations if authenticated
     fetchBookings();
+    if (tokenStorage.getAccessToken()) {
+      api.auth.getMe().then((res) => {
+        if (res.data) {
+          setCurrentUser(res.data);
+          setProfileForm((prev) => ({
+            ...prev,
+            fullName: res.data?.full_name || `${res.data?.first_name || ""} ${res.data?.last_name || ""}`.trim(),
+            phone: res.data?.phone_number || "",
+            email: res.data?.email || "",
+            address: res.data?.client_profile?.default_area || prev.address,
+          }));
+        }
+      });
+
+      api.messaging.getConversations().then((res) => {
+        if (res.data && Array.isArray(res.data)) {
+          const mapped: ConversationItem[] = res.data.map((c: any) => ({
+            id: String(c.id),
+            proName: c.artisan_name || "Akure Artisan",
+            trade: "Verified Pro",
+            area: "Akure, ONDO",
+            avatar: "/images/samuel-adekunle.jpg",
+            online: true,
+            unread: Number(c.unread_count || 0),
+            phone: "",
+            lastMessage: c.last_message || "Start a conversation",
+            lastTime: new Date(c.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            messages: [],
+          }));
+          setConversations(mapped);
+        }
+      });
+    }
   }, []);
 
   const handleSelectDistrict = (d: { id: number; name: string }) => {
@@ -310,12 +294,12 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
         const filteredList = res.data.map((artisan: any, idx: number) => ({
           id: String(artisan.artisan_id || artisan.id || `artisan-${idx}`),
           name: artisan.full_name || artisan.business_name || "Verified Pro",
-          trade: artisan.category?.name || "Artisan Pro",
-          rating: 4.9,
-          reviewsCount: 24,
-          image: idx % 2 === 0 ? "/images/hero-artisan.jpg" : "/images/samuel-adekunle.jpg",
-          area: artisan.district?.name || d.name,
-          verified: true,
+          trade: artisan.primary_category_name || artisan.category?.name || "Artisan Pro",
+          rating: Number(artisan.rating ?? 4.8),
+          reviewsCount: Number(artisan.reviews_count ?? 0),
+          image: artisan.avatar_url || (idx % 2 === 0 ? "/images/hero-artisan.jpg" : "/images/samuel-adekunle.jpg"),
+          area: artisan.district_name || artisan.district?.name || d.name,
+          verified: Boolean(artisan.is_verified),
         }));
         setTopArtisans(filteredList);
       } else {
@@ -392,63 +376,54 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
     }
   }, [selectedDistrictName]);
 
-  const handleSendMessage = (e?: React.FormEvent) => {
+  const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!newMessageText.trim() || !activeConversation) return;
+
+    const text = newMessageText.trim();
+    setNewMessageText("");
+
+    if (tokenStorage.getAccessToken()) {
+      const res = await api.messaging.sendMessage(activeConversation.id, text);
+      if (res.error) {
+        showToast(res.error);
+        return;
+      }
+    }
 
     const userMsg = {
       id: `msg-${Date.now()}`,
       sender: "me" as const,
-      text: newMessageText.trim(),
+      text,
       time: "Just now",
     };
 
-    const updatedConvs = conversations.map((c) => {
-      if (c.id === activeConversation.id) {
-        return {
-          ...c,
-          lastMessage: userMsg.text,
-          lastTime: "Just now",
-          unread: 0,
-          messages: [...c.messages, userMsg],
-        };
-      }
-      return c;
-    });
+    const updatedConvs = conversations.map((c) =>
+      c.id === activeConversation.id
+        ? { ...c, lastMessage: text, lastTime: "Just now", unread: 0, messages: [...c.messages, userMsg] }
+        : c
+    );
 
     setConversations(updatedConvs);
     setActiveConversation((prev) =>
       prev ? { ...prev, messages: [...prev.messages, userMsg] } : null
     );
-    setNewMessageText("");
-
-    setTimeout(() => {
-      const replyMsg = {
-        id: `reply-${Date.now()}`,
-        sender: "pro" as const,
-        text: "Noted! Thank you for the update. I am on it right away.",
-        time: "Just now",
-      };
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.id === activeConversation.id
-            ? { ...c, lastMessage: replyMsg.text, messages: [...c.messages, replyMsg] }
-            : c
-        )
-      );
-      setActiveConversation((prev) =>
-        prev && prev.id === activeConversation.id
-          ? { ...prev, messages: [...prev.messages, replyMsg] }
-          : prev
-      );
-    }, 1200);
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSavingProfile(true);
-    await new Promise((r) => setTimeout(r, 600));
+    const parts = profileForm.fullName.trim().split(" ");
+    const res = await api.artisans.updateProfile({
+      first_name: parts[0] || "",
+      last_name: parts.slice(1).join(" ") || "",
+      phone_number: profileForm.phone.trim(),
+    });
     setIsSavingProfile(false);
+    if (res.error) {
+      showToast(res.error);
+      return;
+    }
     setIsEditingProfile(false);
     showToast("✓ Profile information updated successfully.");
   };
@@ -1178,45 +1153,39 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
         </div>
 
         {/* =========================================================================
-            3. HERO PROMO CARD: Need a Service? + Artisan Photo
+            3. HERO PROMO CARD: Clean Editorial Split
             ========================================================================= */}
-        <div className="relative w-full rounded-3xl bg-gradient-to-br from-[#0B1E38] via-[#0D2345] to-[#071324] p-6 sm:p-8 lg:p-10 text-white overflow-hidden shadow-lg shadow-[#0B1E38]/15 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mt-5 border border-[#1E2E48]">
-          {/* Subtle Background Glow Accent */}
-          <div className="absolute -top-12 -left-12 w-56 h-56 rounded-full bg-[#EA580C]/15 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-16 right-1/4 w-64 h-64 rounded-full bg-[#2563EB]/10 blur-3xl pointer-events-none" />
-
+        <div className="relative w-full rounded-2xl bg-[#0A192F] p-6 sm:p-8 lg:p-10 text-white overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-8 mt-5">
           {/* Left Text Block */}
           <div className="relative z-10 flex flex-col items-start max-w-xl">
-            {/* Pill Badge */}
-            <div className="inline-flex items-center gap-1.5 bg-[#132B4C]/90 border border-white/15 px-3 py-1 rounded-full text-[#34D399] text-[11px] font-bold mb-3 shadow-xs">
-              <span>✦</span>
-              <span>Akure Verified Marketplace</span>
-            </div>
+            <span className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#FF8617] mb-2.5">
+              Akure Verified Tradespeople
+            </span>
 
             {/* Headline */}
-            <h1 className="text-2xl sm:text-3xl lg:text-[40px] font-extrabold text-white leading-[1.12] tracking-tight">
-              Need a Trusted <span className="text-[#FF8617]">Artisan</span> in Akure?
+            <h1 className="text-2xl sm:text-3xl lg:text-[42px] font-extrabold text-white leading-[1.1] tracking-tight">
+              Trusted local artisans, on demand in Akure.
             </h1>
 
             {/* Subtitle */}
-            <p className="text-white/80 text-[13.5px] sm:text-[15px] font-normal leading-relaxed mt-2.5 max-w-lg">
-              Find background-checked electricians, plumbers, generator mechanics, and skilled pros near Alagbaka, Ijapo, FUTA, and Oba Ile in minutes.
+            <p className="text-white/75 text-[14px] sm:text-[15.5px] font-normal leading-relaxed mt-3 max-w-lg">
+              Compare quotes from background-checked electricians, plumbers, and technicians across Alagbaka, Ijapo, FUTA, and Oba Ile.
             </p>
 
             {/* CTA Buttons */}
-            <div className="flex flex-wrap items-center gap-3 mt-5">
+            <div className="flex flex-wrap items-center gap-3 mt-6">
               <button
                 type="button"
                 onClick={() => setIsPostJobModalOpen(true)}
-                className="inline-flex items-center gap-2 bg-[#EA580C] hover:bg-[#C2410C] active:scale-95 text-white text-[13.5px] font-bold px-5 py-2.5 rounded-xl shadow-md shadow-[#EA580C]/30 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 bg-[#EA580C] hover:bg-[#C2410C] text-white text-[13.5px] font-semibold px-5 py-2.5 rounded-lg transition-colors cursor-pointer"
               >
-                <Plus className="w-4 h-4 stroke-[2.8]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>Post a Job</span>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate?.("services")}
-                className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[13.5px] font-semibold px-5 py-2.5 rounded-xl transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/15 text-white text-[13.5px] font-medium px-5 py-2.5 rounded-lg transition-colors cursor-pointer"
               >
                 <span>Browse Services</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1225,84 +1194,68 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
           </div>
 
           {/* Right Artisan Image Card */}
-          <div className="relative w-full md:w-[280px] lg:w-[320px] h-[200px] sm:h-[220px] rounded-2xl overflow-hidden shadow-xl shrink-0 border border-white/15 bg-[#1E2E48]">
+          <div className="relative w-full md:w-[290px] lg:w-[340px] h-[210px] sm:h-[235px] rounded-xl overflow-hidden shrink-0 bg-[#1E2E48]">
             <Image
               src="/images/hero-artisan.jpg"
               alt="Akure Verified Artisan"
               fill
-              sizes="(max-width: 768px) 100vw, 320px"
+              sizes="(max-width: 768px) 100vw, 340px"
               priority
               className="object-cover object-top"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0A192F]/80 via-transparent to-transparent" />
-            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white">
-              <span className="text-[11.5px] font-bold">180+ Verified Pros</span>
-              <span className="px-2 py-0.5 rounded-full bg-[#16A34A] text-[10px] font-bold">
-                NIN Checked
-              </span>
-            </div>
           </div>
         </div>
 
         {/* =========================================================================
-            3B. FUTA CAMPUS DECLUTTER SPOTLIGHT BANNER
+            3B. FUTA CAMPUS DECLUTTER CALLOUT
             ========================================================================= */}
         <div
           onClick={() => {
             if (onNavigate) onNavigate("futa-declutter");
           }}
-          className="mt-5 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#FFF4E8] via-[#FFF9F3] to-[#FFF0E2] border border-[#FED7AA] flex items-center justify-between gap-4 shadow-xs cursor-pointer hover:shadow-md transition-all"
+          className="mt-5 px-5 py-4 rounded-xl bg-white border border-[#E2E8F0] border-l-4 border-l-[#EA580C] flex items-center justify-between gap-4 cursor-pointer hover:border-[#CBD5E1] hover:bg-[#FCFDFE] transition-colors"
         >
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-[#EA580C] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#EA580C]/20">
-              <span className="text-xl">🎒</span>
+          <div className="flex flex-col">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[14.5px] font-bold text-[#0A192F]">
+                FUTA Campus Declutter Hub
+              </span>
+              <span className="text-[11px] font-semibold text-[#EA580C] uppercase tracking-wider">
+                South &amp; North Gate
+              </span>
             </div>
-            <div className="flex flex-col">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[14px] sm:text-[15px] font-extrabold text-[#0A192F]">
-                  FUTA Campus Declutter
-                </span>
-                <span className="bg-[#EA580C] text-white text-[9.5px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wide">
-                  South & North Gate
-                </span>
-              </div>
-              <p className="text-[12px] sm:text-[13px] text-[#64748B] font-medium leading-snug mt-0.5">
-                Buy & sell used fridges, gens & desks with technician testing & Keke moving.
-              </p>
-            </div>
+            <p className="text-[13px] text-[#64748B] mt-0.5">
+              Buy and sell used fridges, generators, and desks with technician testing and Keke delivery.
+            </p>
           </div>
-          <div className="w-9 h-9 rounded-full bg-white border border-[#FED7AA] flex items-center justify-center text-[#EA580C] shrink-0 shadow-2xs">
-            <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#EA580C] shrink-0">
+            <span className="hidden sm:inline">Explore</span>
+            <ArrowRight className="w-4 h-4 stroke-[2.2]" />
           </div>
         </div>
 
         {/* =========================================================================
             4. POPULAR SERVICES GRID (6-col desktop / 3-col tablet / 2-col mobile)
             ========================================================================= */}
-        <div className="mt-7">
+        <div className="mt-8">
           {/* Header Row */}
-          <div className="flex items-center justify-between mb-3.5">
-            <div className="flex items-center gap-2">
-              <h3 className="text-[17px] sm:text-[18px] font-extrabold text-[#0A192F] tracking-tight">
-                Popular Services
-              </h3>
-              <span className="bg-[#E0ECFF] text-[#2563EB] text-[10.5px] font-extrabold px-2.5 py-0.5 rounded-full">
-                Akure
-              </span>
-            </div>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-[18px] font-bold text-[#0A192F] tracking-tight">
+              Popular Services
+            </h3>
 
             <button
               type="button"
               onClick={() => onNavigate?.("services")}
-              className="text-[#EA580C] text-[13px] font-bold hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-[#EA580C] text-[13px] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
             >
-              <span>See all services</span>
-              <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>All services</span>
+              <ArrowRight className="w-3.5 h-3.5 stroke-[2.2]" />
             </button>
           </div>
 
           {/* 6 Category Cards Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {popularServices.map((service) => {
               return (
                 <div
@@ -1316,17 +1269,17 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
                       },
                     });
                   }}
-                  className="bg-white rounded-2xl p-4 flex flex-col items-center text-center shadow-xs border border-[#E2E8F0] hover:border-[#EA580C] hover:shadow-md transition-all cursor-pointer group"
+                  className="bg-white rounded-xl p-4 flex flex-col items-start text-left border border-[#E2E8F0] hover:border-[#0A192F]/40 transition-colors cursor-pointer group"
                 >
                   <div
-                    className={`w-12 h-12 rounded-2xl ${service.iconBg} flex items-center justify-center mb-2.5 transition-transform group-hover:scale-105`}
+                    className={`w-10 h-10 rounded-lg ${service.iconBg} flex items-center justify-center mb-3`}
                   >
                     {service.icon}
                   </div>
-                  <h4 className="text-[13px] font-bold text-[#0A192F] leading-tight group-hover:text-[#EA580C] transition-colors">
+                  <h4 className="text-[13.5px] font-bold text-[#0A192F] leading-tight group-hover:text-[#EA580C] transition-colors">
                     {service.name}
                   </h4>
-                  <span className="text-[11px] text-[#64748B] mt-1 font-medium">
+                  <span className="text-[11.5px] text-[#64748B] mt-1 tabular-nums">
                     {service.activeCount}
                   </span>
                 </div>
@@ -1336,63 +1289,53 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
         </div>
 
         {/* =========================================================================
-            5. STATS / METRICS STRIP: Vetted Pros | Avg Response | Customer Trust
+            5. STATS / METRICS STRIP: Clean Architectural Rule
             ========================================================================= */}
-        <div className="bg-white rounded-2xl py-4 px-6 flex items-center justify-between text-center border border-[#E2E8F0] mt-6 shadow-xs">
-          <div className="flex-1 flex flex-col items-center">
-            <span className="text-[18px] sm:text-[22px] font-extrabold text-[#0A192F] leading-tight">
+        <div className="border-y border-[#E2E8F0] py-5 px-2 grid grid-cols-3 gap-4 text-center mt-8">
+          <div className="flex flex-col items-center">
+            <span className="text-[20px] sm:text-[24px] font-extrabold text-[#0A192F] leading-tight tabular-nums">
               180+
             </span>
-            <span className="text-[11px] sm:text-[12px] text-[#64748B] font-semibold mt-0.5">
+            <span className="text-[12px] text-[#64748B] font-medium mt-0.5">
               Vetted Pros
             </span>
           </div>
 
-          <div className="w-[1px] h-8 bg-[#E2E8F0]" />
-
-          <div className="flex-1 flex flex-col items-center">
-            <span className="text-[18px] sm:text-[22px] font-extrabold text-[#EA580C] leading-tight">
-              15 Mins
+          <div className="flex flex-col items-center border-x border-[#E2E8F0]">
+            <span className="text-[20px] sm:text-[24px] font-extrabold text-[#EA580C] leading-tight tabular-nums">
+              15 mins
             </span>
-            <span className="text-[11px] sm:text-[12px] text-[#64748B] font-semibold mt-0.5">
-              Avg Response
+            <span className="text-[12px] text-[#64748B] font-medium mt-0.5">
+              Avg. Response
             </span>
           </div>
 
-          <div className="w-[1px] h-8 bg-[#E2E8F0]" />
-
-          <div className="flex-1 flex flex-col items-center">
-            <span className="text-[18px] sm:text-[22px] font-extrabold text-[#0A192F] leading-tight">
+          <div className="flex flex-col items-center">
+            <span className="text-[20px] sm:text-[24px] font-extrabold text-[#0A192F] leading-tight tabular-nums">
               4.8 / 5.0
             </span>
-            <span className="text-[11px] sm:text-[12px] text-[#64748B] font-semibold mt-0.5">
-              Customer Trust
+            <span className="text-[12px] text-[#64748B] font-medium mt-0.5">
+              Customer Rating
             </span>
           </div>
         </div>
 
         {/* =========================================================================
-            6. TOP RATED IN AKURE: Verified Only + Artisan List Cards
+            6. TOP RATED IN AKURE: Artisan List Cards
             ========================================================================= */}
-        <div className="mt-7">
+        <div className="mt-8">
           {/* Header Row */}
-          <div className="flex items-center justify-between mb-3.5">
-            <div className="flex items-center gap-2">
-              <h3 className="text-[17px] sm:text-[18px] font-extrabold text-[#0A192F] tracking-tight">
-                Top Rated in Akure
-              </h3>
-              <div className="inline-flex items-center gap-1 bg-[#E8F8F1] text-[#16A34A] text-[11px] font-bold px-2.5 py-0.5 rounded-full">
-                <CheckCircle2 className="w-3 h-3 text-[#16A34A] stroke-[2.5]" />
-                <span>Verified Only</span>
-              </div>
-            </div>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-[18px] font-bold text-[#0A192F] tracking-tight">
+              Top Rated in Akure
+            </h3>
 
             <button
               type="button"
               onClick={() => onNavigate?.("services")}
-              className="text-[#EA580C] text-[13px] font-bold hover:underline cursor-pointer"
+              className="text-[#EA580C] text-[13px] font-semibold hover:underline cursor-pointer"
             >
-              View all pros
+              View directory
             </button>
           </div>
 
@@ -1403,15 +1346,15 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
                 <div
                   key={artisan.id || `artisan-${index}`}
                   onClick={() => onNavigate?.("artisan-detail")}
-                  className="bg-white rounded-2xl p-4 shadow-xs border border-[#E2E8F0] hover:border-[#EA580C] hover:shadow-md flex items-center gap-3.5 transition-all cursor-pointer"
+                  className="bg-white rounded-xl p-4 border border-[#E2E8F0] hover:border-[#0A192F]/40 flex items-center gap-3.5 transition-colors cursor-pointer"
                 >
                   {/* Artisan Photo */}
-                  <div className="relative w-14 h-14 rounded-2xl overflow-hidden shrink-0 border border-black/5 bg-gray-100">
+                  <div className="relative w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-gray-100">
                     <Image
                       src={artisan.image}
                       alt={artisan.name}
                       fill
-                      sizes="56px"
+                      sizes="48px"
                       className="object-cover"
                     />
                   </div>
@@ -1423,32 +1366,30 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
                         {artisan.name}
                       </span>
                       {artisan.verified && (
-                        <CheckCircle2 className="w-4 h-4 text-[#2563EB] fill-[#2563EB] text-white shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] shrink-0" />
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <div className="flex items-center gap-1 text-[#EA580C]">
-                        <Star className="w-3.5 h-3.5 fill-[#EA580C] text-[#EA580C]" />
-                        <span className="text-[12.5px] font-bold text-[#0A192F]">
-                          {artisan.rating}
-                        </span>
-                      </div>
-                      <span className="text-[#94A3B8] text-[11px]">•</span>
+                    <div className="flex items-center gap-1.5 mt-0.5 tabular-nums">
+                      <Star className="w-3.5 h-3.5 fill-[#EA580C] text-[#EA580C]" />
+                      <span className="text-[12.5px] font-semibold text-[#0A192F]">
+                        {artisan.rating}
+                      </span>
+                      <span className="text-[#94A3B8] text-[11px]">·</span>
                       <span className="text-[12px] text-[#64748B]">
                         {artisan.reviewsCount} reviews
                       </span>
                     </div>
                   </div>
 
-                  {/* Trade Pill Badge */}
-                  <span className="bg-[#EEF4FE] text-[#2563EB] text-[11px] font-bold px-3 py-1 rounded-xl shrink-0">
+                  {/* Trade Label */}
+                  <span className="bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] text-[11.5px] font-semibold px-2.5 py-1 rounded-md shrink-0">
                     {artisan.trade}
                   </span>
                 </div>
               ))
             ) : (
-              <div className="col-span-full bg-white rounded-2xl p-6 text-center border border-[#E2E8F0] shadow-xs">
+              <div className="col-span-full bg-white rounded-xl p-6 text-center border border-[#E2E8F0]">
                 <p className="text-[14px] font-bold text-[#0A192F]">No verified artisans listed in this area yet</p>
                 <p className="text-[12.5px] text-[#64748B] mt-1">Post a job request to receive fast quotes from nearby craftspeople.</p>
               </div>

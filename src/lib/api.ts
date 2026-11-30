@@ -534,4 +534,56 @@ export const api = {
       });
     },
   },
+
+  // ---------------------------------------------------------------------------
+  // Artisan Wallet & Payouts
+  // ---------------------------------------------------------------------------
+  wallet: {
+    getSummary: async () => {
+      return apiFetch<{
+        available_balance: number;
+        escrow_balance: number;
+        total_earned: number;
+        bank_name: string;
+        account_number: string;
+        account_name: string;
+      }>("/wallet/summary/");
+    },
+
+    getTransactions: async () => {
+      return apiFetch<any[]>("/wallet/transactions/");
+    },
+
+    withdraw: async (data: {
+      amount: number;
+      bank_name?: string;
+      account_number?: string;
+      account_name?: string;
+    }) => {
+      return apiFetch("/wallet/withdraw/", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+    },
+  },
+
+  // ---------------------------------------------------------------------------
+  // Direct Messaging
+  // ---------------------------------------------------------------------------
+  messaging: {
+    getConversations: async () => {
+      return apiFetch<any[]>("/messages/conversations/");
+    },
+
+    getMessages: async (conversationId: string | number) => {
+      return apiFetch<any[]>(`/messages/${conversationId}/`);
+    },
+
+    sendMessage: async (conversationId: string | number, text: string) => {
+      return apiFetch(`/messages/${conversationId}/send/`, {
+        method: "POST",
+        body: JSON.stringify({ text }),
+      });
+    },
+  },
 };

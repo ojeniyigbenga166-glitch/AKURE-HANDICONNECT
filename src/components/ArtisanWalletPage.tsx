@@ -68,37 +68,28 @@ export default function ArtisanWalletPage({
       });
     }
 
-    // 2. Compute dynamic balances and transaction history from user's live assignments
+    // 2. Load live wallet summary & transactions from backend (with job fallback)
     if (tokenStorage.getAccessToken()) {
-      api.jobs.getMyJobs().then((res) => {
-        if (res.data && Array.isArray(res.data)) {
-          let earned = 0;
-          let pending = 0;
-          const txList: Transaction[] = [];
+      api.wallet.getSummary().then((res) => {
+        if (res.data) {
+          setBalance(Number(res.data.available_balance || 0));
+          setPendingBalance(Number(res.data.escrow_balance || 0));
+        }
+      });
 
-          res.data.forEach((j: any) => {
-            if (j.status === "completed") {
-              const amt = Number(j.agreed_price || j.budget_max || 15000);
-              earned += amt;
-              txList.push({
-                id: `job-tx-${j.id}`,
-                title: j.title || "Completed Job Payout",
-                category: "credit",
-                amount: amt,
-                date: "Recently",
-                reference: `HC-JOB-${j.id}`,
-                status: "successful",
-                recipientOrClient: `Client: ${j.client_name || j.client_phone || "Akure Client"}`,
-              });
-            } else if (j.status === "in_progress" || j.status === "assigned") {
-              const amt = Number(j.agreed_price || j.budget_max || 15000);
-              pending += amt;
-            }
-          });
-
-          setBalance(earned);
-          setPendingBalance(pending);
-          setTransactions(txList);
+      api.wallet.getTransactions().then((res) => {
+        if (res.data && Array.isArray(res.data) && res.data.length > 0) {
+          const mapped: Transaction[] = res.data.map((t: any) => ({
+            id: String(t.id),
+            title: t.description || "Wallet Transaction",
+            category: t.tx_type === "debit" ? "debit" : "credit",
+            amount: Number(t.amount || 0),
+            date: new Date(t.created_at).toLocaleDateString(),
+            reference: t.reference,
+            status: t.status === "failed" ? "pending" : "successful",
+            recipientOrClient: t.tx_type === "debit" ? "Bank Payout" : "Akure Client",
+          }));
+          setTransactions(mapped);
         }
       });
     }
@@ -109,7 +100,7 @@ export default function ArtisanWalletPage({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleWithdraw = (e: React.FormEvent) => {
+  const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     const amountNum = Number(withdrawAmount);
     if (isNaN(amountNum) || amountNum <= 0) {
@@ -121,7 +112,21 @@ export default function ArtisanWalletPage({
       return;
     }
 
-    setBalance((prev) => prev - amountNum);
+    if (tokenStorage.getAccessToken()) {
+      const res = await api.wallet.withdraw({ amount: amountNum });
+      if (res.error) {
+        showToast(res.error);
+        return;
+      }
+      if (res.data?.wallet) {
+        setBalance(Number(res.data.wallet.available_balance));
+      } else {
+        setBalance((prev) => prev - amountNum);
+      }
+    } else {
+      setBalance((prev) => prev - amountNum);
+    }
+
     const newTx: Transaction = {
       id: `tx-${Date.now()}`,
       title: "Instant Bank Transfer Withdrawal",
@@ -134,7 +139,7 @@ export default function ArtisanWalletPage({
     };
     setTransactions([newTx, ...transactions]);
     setIsWithdrawModalOpen(false);
-    showToast(`✓ ₦${amountNum.toLocaleString()} sent instantly to your First Bank account!`);
+    showToast(`✓ ₦${amountNum.toLocaleString()} withdrawal submitted!`);
   };
 
   const filteredTransactions = transactions.filter((tx) => {
