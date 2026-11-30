@@ -446,28 +446,16 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthError(null);
-                    handleNavigate("signin");
-                  }}
-                  className="px-4 py-2 rounded-xl text-[13px] font-bold text-[#0A192F] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthError(null);
-                    handleNavigate("welcome");
-                  }}
-                  className="px-4 py-2 rounded-xl text-[13px] font-bold text-white bg-[#EA580C] hover:bg-[#C2410C] shadow-sm transition-colors cursor-pointer"
-                >
-                  Get Started
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthError(null);
+                  handleNavigate("role-select");
+                }}
+                className="px-4 py-2 rounded-lg text-[13px] font-semibold text-white bg-[#EA580C] hover:bg-[#C2410C] transition-colors cursor-pointer"
+              >
+                Get Started
+              </button>
             )}
           </div>
 
@@ -514,22 +502,17 @@ export default function App() {
                 {item.label}
               </button>
             ))}
-            <div className="pt-2 border-t border-[#E2E8F0] flex gap-2">
-              <button
-                type="button"
-                onClick={() => handleNavigate("signin")}
-                className="flex-1 py-2.5 rounded-xl border border-[#E2E8F0] text-[13px] font-bold text-[#0A192F] cursor-pointer"
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigate("welcome")}
-                className="flex-1 py-2.5 rounded-xl bg-[#EA580C] text-white text-[13px] font-bold cursor-pointer"
-              >
-                Get Started
-              </button>
-            </div>
+            {!currentUser && (
+              <div className="pt-2 border-t border-[#E2E8F0]">
+                <button
+                  type="button"
+                  onClick={() => handleNavigate("role-select")}
+                  className="w-full py-2.5 rounded-lg bg-[#EA580C] text-white text-[13px] font-semibold cursor-pointer"
+                >
+                  Get Started
+                </button>
+              </div>
+            )}
           </div>
         )}
       </header>
@@ -800,61 +783,6 @@ export default function App() {
                   <p className="text-[13.5px] text-[#64748B] leading-relaxed">
                     Message your chosen pro directly, track progress from your dashboard, and leave a verified rating.
                   </p>
-                </div>
-              </div>
-            </section>
-
-            {/* 4. Asymmetric Registration Band */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-              <div className="grid md:grid-cols-2 rounded-2xl overflow-hidden border border-[#E2E8F0]">
-                <div className="bg-white p-8 sm:p-10 flex flex-col justify-between gap-8">
-                  <div className="space-y-2.5">
-                    <span className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#EA580C]">
-                      For Clients
-                    </span>
-                    <h3 className="text-2xl font-extrabold text-[#0A192F] tracking-tight">
-                      Need something fixed in Akure?
-                    </h3>
-                    <p className="text-[14px] text-[#64748B] leading-relaxed max-w-md">
-                      Create a free client account to post tasks, compare bids, and access FUTA Campus Declutter.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedRole("client");
-                      handleNavigate("signup-client");
-                    }}
-                    className="self-start px-5 py-3 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[13.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <span>Register as a Client</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="bg-[#0A192F] p-8 sm:p-10 text-white flex flex-col justify-between gap-8">
-                  <div className="space-y-2.5">
-                    <span className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#FF8617]">
-                      For Artisans
-                    </span>
-                    <h3 className="text-2xl font-extrabold text-white tracking-tight">
-                      Are you a skilled tradesperson?
-                    </h3>
-                    <p className="text-[14px] text-white/75 leading-relaxed max-w-md">
-                      Join as an Artisan Pro, complete KYC verification, bid on live local jobs, and manage payouts.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedRole("artisan");
-                      handleNavigate("signup-artisan");
-                    }}
-                    className="self-start px-5 py-3 rounded-lg bg-white hover:bg-[#F8FAFC] text-[#0A192F] font-semibold text-[13.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <span>Register as an Artisan</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
                 </div>
               </div>
             </section>
