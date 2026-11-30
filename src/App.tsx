@@ -562,220 +562,252 @@ export default function App() {
             AUTH & ONBOARDING WEBSITE VIEWS
             =================================================================== */}
         {currentScreen === "welcome" && (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 space-y-12">
-            {/* 1. Editorial Hero Section */}
-            <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center bg-white rounded-2xl border border-[#E2E8F0] p-6 sm:p-10 lg:p-12">
-              <div className="lg:col-span-7 space-y-6">
-                <div className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#EA580C]">
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>Akure Metro, Ondo State</span>
+          <div className="w-full">
+            {/* 1. Open-Canvas Asymmetric Hero */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-14 lg:pt-16 lg:pb-20">
+              <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+                <div className="lg:col-span-7 space-y-6">
+                  <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#EA580C]">
+                    Akure Metro · Ondo State
+                  </p>
+
+                  <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-extrabold text-[#0A192F] leading-[1.06] tracking-[-0.025em]">
+                    Verified artisans for Akure homes, offices, and hostels.
+                  </h1>
+
+                  <p className="text-[16px] sm:text-[17px] text-[#475569] leading-[1.6] max-w-xl">
+                    Hire NIN-checked electricians, plumbers, generator mechanics, and AC technicians across Alagbaka, Ijapo, FUTA, and Oba Ile—with transparent quotes before work starts.
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedRole("client");
+                        handleNavigate("signup-client");
+                      }}
+                      className="px-6 py-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[14.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <span>Register as a Client</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedRole("artisan");
+                        handleNavigate("signup-artisan");
+                      }}
+                      className="px-6 py-3.5 rounded-lg bg-[#0A192F] hover:bg-[#1E2E48] text-white font-semibold text-[14.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <span>Register as an Artisan</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate("client-dashboard")}
+                      className="px-3 py-3.5 text-[#0A192F] hover:text-[#EA580C] font-semibold text-[14px] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <span>Browse marketplace</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="pt-6 border-t border-[#E2E8F0] flex flex-wrap gap-x-10 gap-y-3 tabular-nums">
+                    <div>
+                      <span className="text-[20px] font-extrabold text-[#0A192F]">180+</span>
+                      <span className="text-[12.5px] text-[#64748B] ml-2">NIN-verified pros</span>
+                    </div>
+                    <div>
+                      <span className="text-[20px] font-extrabold text-[#EA580C]">15 min</span>
+                      <span className="text-[12.5px] text-[#64748B] ml-2">avg. quote response</span>
+                    </div>
+                    <div>
+                      <span className="text-[20px] font-extrabold text-[#0A192F]">8 districts</span>
+                      <span className="text-[12.5px] text-[#64748B] ml-2">covered in Akure</span>
+                    </div>
+                  </div>
                 </div>
 
-                <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold text-[#0A192F] leading-[1.1] tracking-tight">
-                  Connecting Akure Homes &amp; Students with Verified Local Artisans.
-                </h1>
+                <div className="lg:col-span-5">
+                  <figure className="space-y-3">
+                    <div className="rounded-xl overflow-hidden bg-[#0A192F] aspect-[4/3] border border-[#E2E8F0]">
+                      <img
+                        src="/images/artisan-hero.jpg"
+                        alt="Samuel Adekunle, verified electrician in Alagbaka, Akure"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <figcaption className="flex items-center justify-between text-[12.5px] text-[#475569] px-0.5">
+                      <span>
+                        <strong className="text-[#0A192F] font-semibold">Samuel Adekunle</strong> · Master Electrician, Alagbaka GRA
+                      </span>
+                      <span className="font-semibold text-[#16A34A] tabular-nums">4.9 ★ (42)</span>
+                    </figcaption>
+                  </figure>
+                </div>
+              </div>
+            </section>
 
-                <p className="text-[15.5px] text-[#64748B] leading-relaxed max-w-2xl">
-                  Akure HandiConnect is a trusted local services marketplace. Whether you need an electrician in Alagbaka, a plumber in Ijapo, a generator technician near FUTA, or a safe student declutter escrow—we match you with vetted professionals in minutes.
-                </p>
+            {/* 2. Editorial Capabilities Split (Replaces 3-box template grid) */}
+            <section className="bg-white border-y border-[#E2E8F0]">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20 grid lg:grid-cols-12 gap-10 lg:gap-16">
+                <div className="lg:col-span-5 space-y-3">
+                  <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#EA580C]">
+                    What We Do
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0A192F] leading-[1.15] tracking-tight">
+                    One local network for skilled repairs and campus handoffs.
+                  </h2>
+                  <p className="text-[14.5px] text-[#64748B] leading-relaxed">
+                    No unvetted roadside referrals or surprise pricing. Every request goes directly to verified craftspeople operating in your Akure district.
+                  </p>
+                </div>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="lg:col-span-7 divide-y divide-[#E2E8F0]">
+                  <div className="pb-6 flex items-start justify-between gap-6">
+                    <div>
+                      <h3 className="text-[16px] font-bold text-[#0A192F]">Home &amp; Office Trades</h3>
+                      <p className="text-[14px] text-[#64748B] mt-1 leading-relaxed">
+                        Electrical &amp; solar wiring, plumbing leaks, generator servicing (Elepaq, Sumec, Honda), split AC gas refills, carpentry, and painting.
+                      </p>
+                    </div>
+                    <span className="text-[12px] font-semibold text-[#64748B] shrink-0 tabular-nums">01</span>
+                  </div>
+
+                  <div className="py-6 flex items-start justify-between gap-6">
+                    <div>
+                      <h3 className="text-[16px] font-bold text-[#0A192F]">NIN &amp; Trade Verification</h3>
+                      <p className="text-[14px] text-[#64748B] mt-1 leading-relaxed">
+                        Artisans submit government ID, NIN, and trade proof before they can bid on jobs or display the Verified Pro badge.
+                      </p>
+                    </div>
+                    <span className="text-[12px] font-semibold text-[#64748B] shrink-0 tabular-nums">02</span>
+                  </div>
+
+                  <div className="py-6 flex items-start justify-between gap-6">
+                    <div>
+                      <h3 className="text-[16px] font-bold text-[#0A192F]">FUTA Campus Declutter Escrow</h3>
+                      <p className="text-[14px] text-[#64748B] mt-1 leading-relaxed">
+                        Buy and sell used fridges, generators, gas cookers, and study desks around South Gate &amp; North Gate with technician inspection and Keke haulage.
+                      </p>
+                    </div>
+                    <span className="text-[12px] font-semibold text-[#64748B] shrink-0 tabular-nums">03</span>
+                  </div>
+
+                  <div className="pt-6 flex items-start justify-between gap-6">
+                    <div>
+                      <h3 className="text-[16px] font-bold text-[#0A192F]">Upfront Quotes &amp; Direct Chat</h3>
+                      <p className="text-[14px] text-[#64748B] mt-1 leading-relaxed">
+                        Compare artisan prices and arrival ETAs side-by-side, accept the best bid, and coordinate directly.
+                      </p>
+                    </div>
+                    <span className="text-[12px] font-semibold text-[#64748B] shrink-0 tabular-nums">04</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* 3. How It Works — Architectural Timeline */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-16 space-y-8">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#EA580C]">
+                    How It Works
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0A192F] tracking-tight mt-1">
+                    Three steps from breakdown to fixed.
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate("services")}
+                  className="text-[13.5px] font-semibold text-[#EA580C] hover:underline inline-flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+                >
+                  <span>View all service categories</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div className="border-t-2 border-[#EA580C] pt-5 space-y-2">
+                  <span className="text-[12px] font-bold text-[#EA580C] tabular-nums">STEP 01</span>
+                  <h3 className="text-[17px] font-bold text-[#0A192F]">Describe the job &amp; district</h3>
+                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
+                    Pick your Akure neighborhood—Alagbaka, Ijapo, FUTA, Oba Ile, or Oke Aro—and share your budget range.
+                  </p>
+                </div>
+
+                <div className="border-t-2 border-[#0A192F] pt-5 space-y-2">
+                  <span className="text-[12px] font-bold text-[#0A192F] tabular-nums">STEP 02</span>
+                  <h3 className="text-[17px] font-bold text-[#0A192F]">Review quotes from verified pros</h3>
+                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
+                    Nearby artisans send their price, arrival ETA, and pitch. Check ratings before you accept.
+                  </p>
+                </div>
+
+                <div className="border-t-2 border-[#16A34A] pt-5 space-y-2">
+                  <span className="text-[12px] font-bold text-[#16A34A] tabular-nums">STEP 03</span>
+                  <h3 className="text-[17px] font-bold text-[#0A192F]">Get the work done</h3>
+                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
+                    Message your chosen pro directly, track progress from your dashboard, and leave a verified rating.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* 4. Asymmetric Registration Band */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+              <div className="grid md:grid-cols-2 rounded-2xl overflow-hidden border border-[#E2E8F0]">
+                <div className="bg-white p-8 sm:p-10 flex flex-col justify-between gap-8">
+                  <div className="space-y-2.5">
+                    <span className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#EA580C]">
+                      For Clients
+                    </span>
+                    <h3 className="text-2xl font-extrabold text-[#0A192F] tracking-tight">
+                      Need something fixed in Akure?
+                    </h3>
+                    <p className="text-[14px] text-[#64748B] leading-relaxed max-w-md">
+                      Create a free client account to post tasks, compare bids, and access FUTA Campus Declutter.
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedRole("client");
                       handleNavigate("signup-client");
                     }}
-                    className="px-6 py-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[14.5px] flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="self-start px-5 py-3 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[13.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
                   >
-                    <User className="w-4 h-4" />
                     <span>Register as a Client</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
+                </div>
+
+                <div className="bg-[#0A192F] p-8 sm:p-10 text-white flex flex-col justify-between gap-8">
+                  <div className="space-y-2.5">
+                    <span className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#FF8617]">
+                      For Artisans
+                    </span>
+                    <h3 className="text-2xl font-extrabold text-white tracking-tight">
+                      Are you a skilled tradesperson?
+                    </h3>
+                    <p className="text-[14px] text-white/75 leading-relaxed max-w-md">
+                      Join as an Artisan Pro, complete KYC verification, bid on live local jobs, and manage payouts.
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedRole("artisan");
                       handleNavigate("signup-artisan");
                     }}
-                    className="px-6 py-3.5 rounded-xl bg-[#0A192F] hover:bg-[#1E2E48] text-white font-semibold text-[14.5px] flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="self-start px-5 py-3 rounded-lg bg-white hover:bg-[#F8FAFC] text-[#0A192F] font-semibold text-[13.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
                   >
-                    <Briefcase className="w-4 h-4" />
                     <span>Register as an Artisan</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate("client-dashboard")}
-                    className="px-5 py-3.5 rounded-xl border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0A192F] font-semibold text-[14px] cursor-pointer transition-colors"
-                  >
-                    Browse Marketplace
+                    <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
-
-                <div className="pt-3 border-t border-[#E2E8F0] grid grid-cols-3 gap-4 text-left max-w-lg tabular-nums">
-                  <div>
-                    <p className="text-[18px] font-extrabold text-[#0A192F]">180+</p>
-                    <p className="text-[12px] text-[#64748B]">NIN-Verified Pros</p>
-                  </div>
-                  <div>
-                    <p className="text-[18px] font-extrabold text-[#EA580C]">15 mins</p>
-                    <p className="text-[12px] text-[#64748B]">Avg. Quote Time</p>
-                  </div>
-                  <div>
-                    <p className="text-[18px] font-extrabold text-[#0A192F]">8+ Areas</p>
-                    <p className="text-[12px] text-[#64748B]">Across Akure</p>
-                  </div>
-                </div>
               </div>
-
-              <div className="lg:col-span-5">
-                <div className="relative rounded-2xl overflow-hidden bg-[#0A192F] aspect-[4/3] border border-[#E2E8F0]">
-                  <img
-                    src="/images/artisan-hero.jpg"
-                    alt="Verified Artisan in Akure"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0A192F]/90 via-transparent to-transparent" />
-                  <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-white">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FF8617]">
-                        Featured Pro · Alagbaka
-                      </p>
-                      <p className="text-lg font-bold">Samuel Adekunle</p>
-                      <p className="text-[12.5px] text-white/80">Master Electrician &amp; Solar Installer</p>
-                    </div>
-                    <span className="text-[12px] font-bold text-[#34D399] tabular-nums">
-                      4.9 ★ Verified
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 2. What We Do */}
-            <div className="space-y-5">
-              <div className="max-w-2xl">
-                <span className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#EA580C]">
-                  What We Do
-                </span>
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0A192F] tracking-tight mt-1">
-                  Built for everyday repairs, skilled work, and campus living in Akure.
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 space-y-2.5">
-                  <Wrench className="w-5 h-5 text-[#EA580C]" />
-                  <h3 className="text-[16px] font-bold text-[#0A192F]">On-Demand Home &amp; Office Repairs</h3>
-                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
-                    Book vetted plumbers, electricians, generator mechanics, AC technicians, carpenters, and painters without relying on random roadside referrals.
-                  </p>
-                </div>
-                <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 space-y-2.5">
-                  <ShieldCheck className="w-5 h-5 text-[#16A34A]" />
-                  <h3 className="text-[16px] font-bold text-[#0A192F]">NIN &amp; Trade Verification</h3>
-                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
-                    Every Artisan Pro completes identity and trade KYC checks before receiving leads, giving Akure households and businesses real peace of mind.
-                  </p>
-                </div>
-                <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 space-y-2.5">
-                  <ShoppingBag className="w-5 h-5 text-[#0A192F]" />
-                  <h3 className="text-[16px] font-bold text-[#0A192F]">FUTA Campus Declutter Escrow</h3>
-                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
-                    Students around South Gate &amp; North Gate can safely buy and sell used fridges, generators, and furniture with optional technician testing &amp; Keke haulage.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* 3. How It Works */}
-            <div className="border-y border-[#E2E8F0] py-10 space-y-6">
-              <div>
-                <span className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#EA580C]">
-                  How It Works
-                </span>
-                <h2 className="text-2xl font-extrabold text-[#0A192F] tracking-tight mt-1">
-                  From request to completed job in three steps
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="space-y-2">
-                  <span className="text-[13px] font-bold text-[#EA580C] tabular-nums">01</span>
-                  <h3 className="text-[16px] font-bold text-[#0A192F]">Post a Task or Pick a Trade</h3>
-                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
-                    Describe what needs fixing in your home, hostel, or office—from plumbing leaks to inverter wiring.
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <span className="text-[13px] font-bold text-[#EA580C] tabular-nums">02</span>
-                  <h3 className="text-[16px] font-bold text-[#0A192F]">Compare Verified Quotes</h3>
-                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
-                    Receive transparent bids from KYC-checked Akure artisans with ratings, reviews, and arrival ETAs.
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <span className="text-[13px] font-bold text-[#EA580C] tabular-nums">03</span>
-                  <h3 className="text-[16px] font-bold text-[#0A192F]">Get It Done &amp; Rate</h3>
-                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
-                    Chat directly, track job completion, and pay safely across Alagbaka, Ijapo, FUTA, and Oba Ile.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* 4. Choose Your Path CTA */}
-            <div className="grid md:grid-cols-2 gap-6">
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-7 flex flex-col justify-between gap-6">
-                <div className="space-y-2">
-                  <span className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#EA580C]">
-                    For Residents &amp; Businesses
-                  </span>
-                  <h3 className="text-xl font-extrabold text-[#0A192F]">
-                    Need a trusted hand today?
-                  </h3>
-                  <p className="text-[13.5px] text-[#64748B] leading-relaxed">
-                    Create a free client account to post jobs, compare quotes from nearby Akure pros, and track bookings.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedRole("client");
-                    handleNavigate("signup-client");
-                  }}
-                  className="self-start px-5 py-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[13.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
-                >
-                  <span>Register as a Client</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="bg-[#0A192F] rounded-2xl p-7 text-white flex flex-col justify-between gap-6">
-                <div className="space-y-2">
-                  <span className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#FF8617]">
-                    For Skilled Tradespeople
-                  </span>
-                  <h3 className="text-xl font-extrabold text-white">
-                    Ready to win more jobs in Akure?
-                  </h3>
-                  <p className="text-[13.5px] text-white/75 leading-relaxed">
-                    Register as an Artisan Pro, complete your KYC verification, send quotes to local clients, and track payouts in your wallet.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedRole("artisan");
-                    handleNavigate("signup-artisan");
-                  }}
-                  className="self-start px-5 py-3 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0A192F] font-semibold text-[13.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
-                >
-                  <span>Register as an Artisan</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+            </section>
           </div>
         )}
 
