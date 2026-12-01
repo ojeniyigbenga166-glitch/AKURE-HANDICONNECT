@@ -223,7 +223,11 @@ export default function App() {
       setAuthError(res.error);
     } else {
       localStorage.setItem(`akure_email_${clientForm.phone.trim()}`, email);
-      await api.auth.login(email, clientForm.password);
+      const loginRes = await api.auth.login(email, clientForm.password);
+      if (loginRes.error) {
+        setAuthError(loginRes.error);
+        return;
+      }
       setCurrentUser(tokenStorage.getUser());
       handleNavigate("client-dashboard");
     }
@@ -264,7 +268,11 @@ export default function App() {
       setAuthError(res.error);
     } else {
       localStorage.setItem(`akure_email_${artisanForm.phone.trim()}`, email);
-      await api.auth.login(email, artisanForm.password);
+      const loginRes = await api.auth.login(email, artisanForm.password);
+      if (loginRes.error) {
+        setAuthError(loginRes.error);
+        return;
+      }
       setCurrentUser(tokenStorage.getUser());
       handleNavigate("artisan-dashboard");
     }

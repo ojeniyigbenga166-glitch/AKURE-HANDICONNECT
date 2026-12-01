@@ -704,9 +704,9 @@ export default function ArtisanDashboard({ onNavigate }: ArtisanDashboardProps) 
       )}
 
       {/* =========================================================================
-          8. FIXED ARTISAN BOTTOM NAVIGATION BAR
+          8. FIXED ARTISAN BOTTOM NAVIGATION BAR (Mobile Only)
           ========================================================================= */}
-      <div className="w-full bg-white/95 backdrop-blur-md border-t border-[#E5E7EB] py-1.5 px-6 flex items-center justify-between shrink-0 z-20">
+      <div className="md:hidden w-full bg-white/95 backdrop-blur-md border-t border-[#E5E7EB] py-1.5 px-6 flex items-center justify-between shrink-0 z-20">
         <button
           type="button"
           onClick={() => setActiveTab("jobs")}
