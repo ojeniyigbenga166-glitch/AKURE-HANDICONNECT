@@ -67,6 +67,8 @@ export default function App() {
 
   const [currentUser, setCurrentUser] = useState<any>(() => tokenStorage.getUser());
 
+  const [akureDistricts, setAkureDistricts] = useState<{ id: number; name: string; slug: string }[]>([]);
+
   useEffect(() => {
     const syncAuth = () => setCurrentUser(tokenStorage.getUser());
     const handleExpired = () => {
@@ -75,6 +77,11 @@ export default function App() {
     };
     window.addEventListener("akure:logout", syncAuth);
     window.addEventListener("akure:auth_expired", handleExpired);
+    api.catalog.getDistricts().then((res) => {
+      if (res.data && Array.isArray(res.data)) {
+        setAkureDistricts(res.data);
+      }
+    });
     return () => {
       window.removeEventListener("akure:logout", syncAuth);
       window.removeEventListener("akure:auth_expired", handleExpired);
@@ -233,6 +240,9 @@ export default function App() {
     }
     setAuthLoading(true);
     setAuthError(null);
+    const selectedDistrict = akureDistricts.find(
+      (d) => d.name.toLowerCase() === artisanForm.area.toLowerCase()
+    );
     const res = await api.auth.registerArtisan({
       first_name: firstName,
       last_name: lastName,
@@ -240,6 +250,7 @@ export default function App() {
       email,
       password: artisanForm.password,
       business_name: artisanForm.name.trim(),
+      district: selectedDistrict?.id ?? null,
       bio: `Skilled in ${artisanForm.trade} with ${artisanForm.experience} in ${
         artisanForm.area || "Akure"
       }.`,
@@ -1073,13 +1084,18 @@ export default function App() {
                     />
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3.5">
-                    <input
-                      type="text"
-                      placeholder="Akure Area (e.g. Alagbaka, FUTA)"
+                    <select
                       value={clientForm.area}
                       onChange={(e) => setClientForm({ ...clientForm, area: e.target.value })}
-                      className="w-full h-11 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
-                    />
+                      className="w-full h-11 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] text-[#0A192F] outline-none focus:border-[#EA580C]"
+                    >
+                      <option value="">Select Area in Akure</option>
+                      {akureDistricts.map((d) => (
+                        <option key={d.id} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
                     <input
                       type="password"
                       placeholder="Create Password"
@@ -1220,13 +1236,18 @@ export default function App() {
                     </select>
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3.5">
-                    <input
-                      type="text"
-                      placeholder="Base Area in Akure (e.g. Oke Aro)"
+                    <select
                       value={artisanForm.area}
                       onChange={(e) => setArtisanForm({ ...artisanForm, area: e.target.value })}
-                      className="w-full h-11 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
-                    />
+                      className="w-full h-11 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] text-[#0A192F] outline-none focus:border-[#EA580C]"
+                    >
+                      <option value="">Select Base Area in Akure</option>
+                      {akureDistricts.map((d) => (
+                        <option key={d.id} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
                     <input
                       type="password"
                       placeholder="Create Password"
