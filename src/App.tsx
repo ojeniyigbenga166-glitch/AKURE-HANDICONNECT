@@ -53,7 +53,13 @@ type ScreenState =
   | "signup-artisan";
 
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState<ScreenState>("welcome");
+  const [currentUser, setCurrentUser] = useState<any>(() => tokenStorage.getUser());
+  const [currentScreen, setCurrentScreen] = useState<ScreenState>(() => {
+    const user = tokenStorage.getUser();
+    if (user?.role === "artisan") return "artisan-dashboard";
+    if (user?.role === "client") return "client-dashboard";
+    return "welcome";
+  });
   const [selectedServiceCategory, setSelectedServiceCategory] = useState<{
     id: string | number;
     name: string;
@@ -64,8 +70,6 @@ export default function App() {
   >("home");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isArtisanMenuOpen, setIsArtisanMenuOpen] = useState(false);
-
-  const [currentUser, setCurrentUser] = useState<any>(() => tokenStorage.getUser());
 
   const [akureDistricts, setAkureDistricts] = useState<{ id: number; name: string; slug: string }[]>([]);
 
@@ -443,6 +447,13 @@ export default function App() {
           <div className="hidden md:flex items-center gap-2.5">
             {currentUser ? (
               <div className="flex items-center gap-2">
+                <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider ${
+                  currentUser.role === "artisan"
+                    ? "bg-[#0A192F] text-white"
+                    : "bg-[#FFF7ED] text-[#EA580C]"
+                }`}>
+                  {currentUser.role === "artisan" ? "Artisan Pro" : "Client"}
+                </span>
                 <span className="px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] font-bold text-[#0A192F]">
                   {currentUser.full_name || currentUser.first_name || currentUser.phone_number}
                 </span>
