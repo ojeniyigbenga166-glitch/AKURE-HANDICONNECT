@@ -339,6 +339,26 @@ export const api = {
       }
     },
 
+    googleLogin: async (idToken: string, role: "client" | "artisan" = "client") => {
+      const res = await apiFetch<{
+        access: string;
+        refresh: string;
+        user: UserSession;
+      }>("/auth/google/", {
+        method: "POST",
+        requiresAuth: false,
+        body: JSON.stringify({ id_token: idToken, role }),
+      });
+
+      if (res.data?.access) {
+        tokenStorage.setTokens(res.data.access, res.data.refresh);
+        if (res.data.user) {
+          tokenStorage.setUser(res.data.user);
+        }
+      }
+      return res;
+    },
+
     getMe: async () => {
       return apiFetch<UserSession>("/accounts/me/");
     },

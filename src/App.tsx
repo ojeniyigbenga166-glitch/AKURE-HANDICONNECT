@@ -33,6 +33,7 @@ import MyQuotesPage from "@/components/MyQuotesPage";
 import ArtisanWalletPage from "@/components/ArtisanWalletPage";
 import ArtisanKycPage from "@/components/ArtisanKycPage";
 import FutaDeclutterHub from "@/components/FutaDeclutterHub";
+import GoogleAuthButton from "@/components/GoogleAuthButton";
 import { api, tokenStorage } from "@/lib/api";
 
 type ScreenState =
@@ -282,6 +283,17 @@ export default function App() {
     api.auth.logout();
     setCurrentUser(null);
     handleNavigate("welcome");
+  };
+
+  const handleGoogleSuccess = () => {
+    const user = tokenStorage.getUser();
+    setCurrentUser(user);
+    setAuthError(null);
+    if (user?.role === "artisan") {
+      handleNavigate("artisan-dashboard");
+    } else {
+      handleNavigate("client-dashboard");
+    }
   };
 
   const isArtisanScreen = [
@@ -864,6 +876,13 @@ export default function App() {
                   </p>
                 </div>
 
+                <GoogleAuthButton
+                  role={selectedRole}
+                  label="Sign in with Google"
+                  onSuccess={handleGoogleSuccess}
+                  onError={(msg) => setAuthError(msg)}
+                />
+
                 {authError && (
                   <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[12.5px] font-semibold">
                     {authError}
@@ -1066,6 +1085,13 @@ export default function App() {
                   </p>
                 </div>
 
+                <GoogleAuthButton
+                  role="client"
+                  label="Sign up with Google"
+                  onSuccess={handleGoogleSuccess}
+                  onError={(msg) => setAuthError(msg)}
+                />
+
                 {authError && (
                   <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[12.5px] font-semibold">
                     {authError}
@@ -1194,6 +1220,13 @@ export default function App() {
                     Register your trade and start receiving job requests in Akure.
                   </p>
                 </div>
+
+                <GoogleAuthButton
+                  role="artisan"
+                  label="Sign up with Google"
+                  onSuccess={handleGoogleSuccess}
+                  onError={(msg) => setAuthError(msg)}
+                />
 
                 {authError && (
                   <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[12.5px] font-semibold">
