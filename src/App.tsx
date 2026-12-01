@@ -1063,16 +1063,6 @@ export default function App() {
                     />
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3.5">
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="email"
-                        placeholder="Email (optional)"
-                        value={clientForm.email}
-                        onChange={(e) => setClientForm({ ...clientForm, email: e.target.value })}
-                        className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
-                      />
-                    </div>
                     <input
                       type="text"
                       placeholder="Akure Area (e.g. Alagbaka, FUTA)"
@@ -1080,15 +1070,15 @@ export default function App() {
                       onChange={(e) => setClientForm({ ...clientForm, area: e.target.value })}
                       className="w-full h-11 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
                     />
+                    <input
+                      type="password"
+                      placeholder="Create Password"
+                      value={clientForm.password}
+                      onChange={(e) => setClientForm({ ...clientForm, password: e.target.value })}
+                      className="w-full h-11 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
+                      required
+                    />
                   </div>
-                  <input
-                    type="password"
-                    placeholder="Create Password"
-                    value={clientForm.password}
-                    onChange={(e) => setClientForm({ ...clientForm, password: e.target.value })}
-                    className="w-full h-11 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
-                    required
-                  />
                   <button
                     type="submit"
                     disabled={authLoading}
