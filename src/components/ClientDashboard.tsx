@@ -109,6 +109,14 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
   const [messagesFilter, setMessagesFilter] = useState<"all" | "unread" | "support">("all");
   const [activeConversation, setActiveConversation] = useState<ConversationItem | null>(null);
   const [newMessageText, setNewMessageText] = useState("");
+  const [reviewTarget, setReviewTarget] = useState<{
+    artisanId: number;
+    artisanName: string;
+    jobId: number;
+  } | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
 
@@ -356,6 +364,97 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
       showToast(`✓ Accepted quote from ${artisanName}! Phone and direct dispatch unlocked.`);
       fetchBookings();
     }
+  };
+
+  const handleOpenConversation = async (conv: ConversationItem) => {
+    setActiveConversation(conv);
+    if (!tokenStorage.getAccessToken()) return;
+    const res = await api.messaging.getMessages(conv.id);
+    if (res.data && Array.isArray(res.data)) {
+      const meId = tokenStorage.getUser()?.id;
+      const mappedMsgs: MessageItem[] = res.data.map((m: any) => ({
+        id: String(m.id),
+        sender: m.sender === meId ? "me" : "pro",
+        text: m.text,
+        time: new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      }));
+      setActiveConversation((prev) =>
+        prev && prev.id === conv.id ? { ...prev, unread: 0, messages: mappedMsgs } : prev
+      );
+      setConversations((prev) =>
+        prev.map((c) => (c.id === conv.id ? { ...c, unread: 0, messages: mappedMsgs } : c))
+      );
+    }
+  };
+
+  const handleStartChatWithArtisan = async (
+    artisanId: number,
+    jobId: number,
+    artisanName: string
+  ) => {
+    if (!artisanId) return;
+    const res = await api.messaging.startConversation(artisanId, jobId);
+    if (res.error || !res.data) {
+      showToast(res.error || "Could not start conversation.");
+      return;
+    }
+    const c = res.data;
+    const convItem: ConversationItem = {
+      id: String(c.id),
+      proName: c.artisan_name || artisanName || "Akure Artisan",
+      trade: "Verified Pro",
+      area: "Akure, ONDO",
+      avatar: "/images/samuel-adekunle.jpg",
+      online: true,
+      unread: 0,
+      phone: "",
+      lastMessage: c.last_message || "Start a conversation",
+      lastTime: "Now",
+      messages: [],
+    };
+    setConversations((prev) =>
+      prev.some((x) => x.id === convItem.id) ? prev : [convItem, ...prev]
+    );
+    setActiveTab("messages");
+    handleOpenConversation(convItem);
+  };
+
+  const handleCompleteJob = async (job: any) => {
+    const res = await api.jobs.completeJob(job.id);
+    if (res.error) {
+      showToast(res.error);
+      return;
+    }
+    showToast("✓ Job marked completed and payment released to artisan wallet!");
+    fetchBookings();
+    if (job.assigned_artisan) {
+      const acceptedQuote = job.quotes?.find((q: any) => q.status === "accepted");
+      setReviewTarget({
+        artisanId: job.assigned_artisan,
+        artisanName: acceptedQuote?.artisan_name || "your Artisan",
+        jobId: job.id,
+      });
+    }
+  };
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewTarget) return;
+    setIsSubmittingReview(true);
+    const res = await api.artisans.submitReview(reviewTarget.artisanId, {
+      rating: reviewRating,
+      comment: reviewComment.trim(),
+      job: reviewTarget.jobId,
+    });
+    setIsSubmittingReview(false);
+    if (res.error) {
+      showToast(res.error);
+      return;
+    }
+    showToast("✓ Thank you! Your verified review has been published.");
+    setReviewTarget(null);
+    setReviewComment("");
+    setReviewRating(5);
   };
 
   useEffect(() => {
@@ -647,6 +746,54 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
                         ))}
                       </div>
                     )}
+
+                    {/* Assigned / Completed Action Bar */}
+                    {(job.status === "assigned" || job.status === "in_progress") && job.assigned_artisan && (
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-100">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleStartChatWithArtisan(
+                              job.assigned_artisan,
+                              job.id,
+                              job.quotes?.find((q: any) => q.status === "accepted")?.artisan_name || "Artisan"
+                            )
+                          }
+                          className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-gray-100 text-[#0A192F] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          <span>Chat with Pro</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCompleteJob(job)}
+                          className="px-3 py-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Mark Completed &amp; Release Payment</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {job.status === "completed" && job.assigned_artisan && (
+                      <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                        <span className="text-[11px] font-bold text-[#16A34A]">✓ Completed &amp; Paid</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReviewTarget({
+                              artisanId: job.assigned_artisan,
+                              artisanName:
+                                job.quotes?.find((q: any) => q.status === "accepted")?.artisan_name || "Artisan",
+                              jobId: job.id,
+                            })
+                          }
+                          className="px-3 py-1 rounded-lg bg-[#FFF7ED] text-[#EA580C] text-[11px] font-bold hover:bg-[#FFEDD5] cursor-pointer"
+                        >
+                          Leave a Review ★
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -839,7 +986,7 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
                   {filteredConversations.map((conv) => (
                     <div
                       key={conv.id}
-                      onClick={() => setActiveConversation(conv)}
+                      onClick={() => handleOpenConversation(conv)}
                       className="bg-white rounded-2xl p-3 border border-[#F0F2F5] hover:border-[#FF8617] shadow-xs flex items-center gap-3 transition-all cursor-pointer"
                     >
                       <div className="relative w-11 h-11 rounded-full overflow-hidden bg-gray-100 shrink-0 border border-black/5">
@@ -1641,6 +1788,71 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
                     <span>Broadcast Job to Akure Artisans</span>
                   </>
                 )}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Leave a Review Modal */}
+      {reviewTarget && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-[17px] font-extrabold text-[#0A192F]">
+                  Rate {reviewTarget.artisanName}
+                </h3>
+                <p className="text-[12px] text-[#64748B]">
+                  Share your feedback to help other Akure residents.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewTarget(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitReview} className="space-y-4">
+              <div className="flex items-center gap-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    className="p-1 cursor-pointer"
+                  >
+                    <Star
+                      className={`w-7 h-7 ${
+                        star <= reviewRating
+                          ? "fill-[#EA580C] text-[#EA580C]"
+                          : "text-[#CBD5E1]"
+                      }`}
+                    />
+                  </button>
+                ))}
+                <span className="text-[13px] font-bold text-[#0A192F] ml-2">
+                  {reviewRating}.0 / 5.0
+                </span>
+              </div>
+
+              <textarea
+                rows={3}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="How was the quality, punctuality, and pricing?"
+                className="w-full p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[13px] text-[#0A192F] outline-none focus:border-[#EA580C] resize-none"
+              />
+
+              <button
+                type="submit"
+                disabled={isSubmittingReview}
+                className="w-full h-11 bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-[13.5px] font-bold rounded-xl cursor-pointer"
+              >
+                {isSubmittingReview ? "Submitting Review..." : "Submit Verified Review"}
               </button>
             </form>
           </div>

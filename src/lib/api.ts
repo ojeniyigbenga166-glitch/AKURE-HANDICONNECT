@@ -424,6 +424,20 @@ export const api = {
         body: JSON.stringify(data),
       });
     },
+
+    getReviews: async (artisanId: string | number) => {
+      return apiFetch<any[]>(`/artisans/${artisanId}/reviews/`, { requiresAuth: false });
+    },
+
+    submitReview: async (
+      artisanId: string | number,
+      data: { rating: number; comment?: string; job?: number | string }
+    ) => {
+      return apiFetch(`/artisans/${artisanId}/reviews/`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+    },
   },
 
   // ---------------------------------------------------------------------------
@@ -468,6 +482,12 @@ export const api = {
       return apiFetch("/jobs/create/", {
         method: "POST",
         body: JSON.stringify(payload),
+      });
+    },
+
+    completeJob: async (jobId: string | number) => {
+      return apiFetch(`/jobs/${jobId}/complete/`, {
+        method: "POST",
       });
     },
   },
@@ -593,6 +613,13 @@ export const api = {
   messaging: {
     getConversations: async () => {
       return apiFetch<any[]>("/messages/conversations/");
+    },
+
+    startConversation: async (artisanId: string | number, jobId?: string | number) => {
+      return apiFetch<any>("/messages/start/", {
+        method: "POST",
+        body: JSON.stringify({ artisan_id: artisanId, job_id: jobId }),
+      });
     },
 
     getMessages: async (conversationId: string | number) => {
