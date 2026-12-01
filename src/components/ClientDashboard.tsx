@@ -464,13 +464,13 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
       const name =
         user.full_name ||
         `${user.first_name || ""} ${user.last_name || ""}`.trim() ||
-        "Bisi Akande";
+        "";
       setProfileForm({
         fullName: name,
-        phone: user.phone_number || "0803 123 4567",
-        email: user.email || `${user.phone_number || "user"}@akurehandii.ng`,
+        phone: user.phone_number || "",
+        email: user.email || "",
         district: selectedDistrictName,
-        address: "Plot 14, Alagbaka GRA Extension, Akure",
+        address: user.client_profile?.default_area || "",
       });
     }
   }, [selectedDistrictName]);

@@ -129,13 +129,13 @@ export default function ArtisanWalletPage({
 
     const newTx: Transaction = {
       id: `tx-${Date.now()}`,
-      title: "Instant Bank Transfer Withdrawal",
+      title: "Bank Transfer Withdrawal",
       category: "debit",
       amount: amountNum,
       date: "Just now",
       reference: `HC-PAY-${Math.floor(1000 + Math.random() * 9000)}`,
-      status: "successful",
-      recipientOrClient: "First Bank (0123****89)",
+      status: "pending",
+      recipientOrClient: "Bank Payout",
     };
     setTransactions([newTx, ...transactions]);
     setIsWithdrawModalOpen(false);
