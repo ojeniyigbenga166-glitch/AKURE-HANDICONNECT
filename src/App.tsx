@@ -157,6 +157,7 @@ export default function App() {
   const [artisanForm, setArtisanForm] = useState({
     name: "",
     phone: "",
+    email: "",
     trade: "Plumbing",
     experience: "3-5 years",
     area: "",
@@ -191,12 +192,10 @@ export default function App() {
     const parts = clientForm.name.trim().split(" ");
     const firstName = parts[0] || "Client";
     const lastName = parts.slice(1).join(" ") || "User";
-    const email =
-      clientForm.email.trim() ||
-      `${clientForm.phone.replace(/[^0-9]/g, "") || "user"}@akurehandii.ng`;
+    const email = clientForm.email.trim();
 
-    if (!clientForm.phone.trim() || !clientForm.password.trim()) {
-      setAuthError("Please fill in your phone number and password.");
+    if (!email || !clientForm.phone.trim() || !clientForm.password.trim()) {
+      setAuthError("Please fill in your Gmail/email, phone number, and password.");
       return;
     }
     setAuthLoading(true);
@@ -224,12 +223,12 @@ export default function App() {
     const parts = artisanForm.name.trim().split(" ");
     const firstName = parts[0] || "Artisan";
     const lastName = parts.slice(1).join(" ") || "Pro";
-    const email = `${
-      artisanForm.phone.replace(/[^0-9]/g, "") || "pro"
-    }@artisan.akurehandii.ng`;
+    const email =
+      artisanForm.email.trim() ||
+      `${artisanForm.phone.replace(/[^0-9]/g, "") || "pro"}@artisan.akurehandii.ng`;
 
-    if (!artisanForm.phone.trim() || !artisanForm.password.trim()) {
-      setAuthError("Please fill in your phone number and password.");
+    if (!artisanForm.email.trim() || !artisanForm.phone.trim() || !artisanForm.password.trim()) {
+      setAuthError("Please fill in your Gmail/email, phone number, and password.");
       return;
     }
     setAuthLoading(true);
@@ -1044,6 +1043,17 @@ export default function App() {
                 )}
 
                 <form onSubmit={handleRegisterClient} className="space-y-4">
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      placeholder="Gmail / Email Address"
+                      value={artisanForm.email}
+                      onChange={(e) => setArtisanForm({ ...artisanForm, email: e.target.value })}
+                      className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
+                      required
+                    />
+                  </div>
                   <div className="grid sm:grid-cols-2 gap-3.5">
                     <input
                       type="text"
@@ -1059,6 +1069,28 @@ export default function App() {
                       value={clientForm.phone}
                       onChange={(e) => setClientForm({ ...clientForm, phone: e.target.value })}
                       className="w-full h-11 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
+                      required
+                    />
+                  </div>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      placeholder="Gmail / Email Address"
+                      value={clientForm.email}
+                      onChange={(e) => setClientForm({ ...clientForm, email: e.target.value })}
+                      className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
+                      required
+                    />
+                  </div>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      placeholder="Gmail / Email Address"
+                      value={artisanForm.email}
+                      onChange={(e) => setArtisanForm({ ...artisanForm, email: e.target.value })}
+                      className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
                       required
                     />
                   </div>
@@ -1157,6 +1189,17 @@ export default function App() {
                 )}
 
                 <form onSubmit={handleRegisterArtisan} className="space-y-4">
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      placeholder="Gmail / Email Address"
+                      value={artisanForm.email}
+                      onChange={(e) => setArtisanForm({ ...artisanForm, email: e.target.value })}
+                      className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
+                      required
+                    />
+                  </div>
                   <div className="grid sm:grid-cols-2 gap-3.5">
                     <input
                       type="text"
@@ -1172,6 +1215,17 @@ export default function App() {
                       value={artisanForm.phone}
                       onChange={(e) => setArtisanForm({ ...artisanForm, phone: e.target.value })}
                       className="w-full h-11 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
+                      required
+                    />
+                  </div>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      placeholder="Gmail / Email Address"
+                      value={artisanForm.email}
+                      onChange={(e) => setArtisanForm({ ...artisanForm, email: e.target.value })}
+                      className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
                       required
                     />
                   </div>
@@ -1197,6 +1251,17 @@ export default function App() {
                       <option value="3-5 years">3-5 years</option>
                       <option value="5+ years">5+ years</option>
                     </select>
+                  </div>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      placeholder="Gmail / Email Address"
+                      value={artisanForm.email}
+                      onChange={(e) => setArtisanForm({ ...artisanForm, email: e.target.value })}
+                      className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
+                      required
+                    />
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3.5">
                     <input
