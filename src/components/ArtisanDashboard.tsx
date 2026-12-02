@@ -168,6 +168,7 @@ export default function ArtisanDashboard({
   const [profileForm, setProfileForm] = useState({
     business_name: "",
     primary_category: "",
+    categories: [] as number[],
     district: "",
     starting_price: "5000",
     years_of_experience: "2",
@@ -331,13 +332,47 @@ export default function ArtisanDashboard({
       );
     };
 
+    const onNewJob = (e: Event) => {
+      const j = (e as CustomEvent).detail;
+      if (!j || !j.id) return;
+      const currentArtisanId = tokenStorage.getUser()?.id;
+      const mapped: OpenJob = {
+        id: String(j.id),
+        clientId: j.client ?? "",
+        title: j.title,
+        district: `${j.district_name || "Akure"}, Ondo`,
+        districtKey: (j.district_name || "").toLowerCase().replace(/\s+/g, "-"),
+        budgetMin: Number(j.budget_min) || 10000,
+        budgetMax: Number(j.budget_max) || 20000,
+        urgency: j.urgency === "high" ? "Today (Urgent)" : j.urgency === "medium" ? "Within 24 Hours" : "Flexible",
+        urgencyClass:
+          j.urgency === "high"
+            ? "bg-[#FFF0E6] text-[#EA580C] font-extrabold"
+            : j.urgency === "medium"
+            ? "bg-[#EEF4FE] text-[#2563EB]"
+            : "bg-gray-100 text-[#475569]",
+        postedTime: "Just now",
+        quotesReceived: Number(j.quote_count ?? j.quotes?.length ?? 0),
+        maxQuotes: 4,
+        clientName: j.client_name || "Akure Client",
+        description: j.description || "Client requested service inspection and quote.",
+        isDirectRequest:
+          j.target_artisan !== null &&
+          j.target_artisan !== undefined &&
+          String(j.target_artisan) === String(currentArtisanId),
+      };
+      setOpenJobs((prev) => (prev.some((x) => x.id === mapped.id) ? prev : [mapped, ...prev]));
+    };
+
     window.addEventListener("akure:realtime_message", onRealtimeMessage);
     window.addEventListener("akure:messages_read", onMessagesRead);
     window.addEventListener("akure:offer_updated", onOfferUpdated);
+    window.addEventListener("akure:new_job", onNewJob);
     return () => {
       window.removeEventListener("akure:realtime_message", onRealtimeMessage);
       window.removeEventListener("akure:messages_read", onMessagesRead);
       window.removeEventListener("akure:offer_updated", onOfferUpdated);
+      window.removeEventListener("akure:new_job", onNewJob);
     };
   }, []);
 
@@ -432,10 +467,19 @@ export default function ArtisanDashboard({
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (profileForm.categories.length === 0) {
+      showToast("Please select at least one service category.");
+      return;
+    }
     setIsSavingProfile(true);
+    const primaryCat =
+      profileForm.primary_category && profileForm.categories.includes(Number(profileForm.primary_category))
+        ? Number(profileForm.primary_category)
+        : profileForm.categories[0];
     const payload = {
       business_name: profileForm.business_name.trim(),
-      primary_category: profileForm.primary_category ? Number(profileForm.primary_category) : null,
+      primary_category: primaryCat,
+      categories: profileForm.categories,
       district: profileForm.district ? Number(profileForm.district) : null,
       starting_price: Number(profileForm.starting_price) || 0,
       years_of_experience: Number(profileForm.years_of_experience) || 1,
@@ -451,7 +495,40 @@ export default function ArtisanDashboard({
       if (prof) {
         setArtisanTradeLocation(`${prof.primary_category_name || "Artisan"} • ${prof.district_name || "Akure"}, Akure`);
       }
-      showToast("Artisan profile updated! Clients can now see your updated services.");
+      // Immediately refresh category-filtered jobs feed
+      api.jobs.getFeed().then((feedRes) => {
+        if (feedRes.data && Array.isArray(feedRes.data)) {
+          const currentArtisanId = tokenStorage.getUser()?.id;
+          setOpenJobs(
+            feedRes.data.map((j: any) => ({
+              id: String(j.id),
+              clientId: j.client ?? "",
+              title: j.title,
+              district: `${j.district_name || "Akure"}, Ondo`,
+              districtKey: (j.district_name || "").toLowerCase().replace(/\s+/g, "-"),
+              budgetMin: Number(j.budget_min) || 10000,
+              budgetMax: Number(j.budget_max) || 20000,
+              urgency: j.urgency === "high" ? "Today (Urgent)" : j.urgency === "medium" ? "Within 24 Hours" : "Flexible",
+              urgencyClass:
+                j.urgency === "high"
+                  ? "bg-[#FFF0E6] text-[#EA580C] font-extrabold"
+                  : j.urgency === "medium"
+                  ? "bg-[#EEF4FE] text-[#2563EB]"
+                  : "bg-gray-100 text-[#475569]",
+              postedTime: "Recently",
+              quotesReceived: Number(j.quote_count ?? j.quotes?.length ?? 0),
+              maxQuotes: 4,
+              clientName: j.client_name || "Akure Client",
+              description: j.description || "Client requested service inspection and quote.",
+              isDirectRequest:
+                j.target_artisan !== null &&
+                j.target_artisan !== undefined &&
+                String(j.target_artisan) === String(currentArtisanId),
+            }))
+          );
+        }
+      });
+      showToast("Artisan profile & service categories updated!");
     } else {
       showToast(res.error || "Could not update profile.");
     }
@@ -480,9 +557,15 @@ export default function ArtisanDashboard({
             }
             setRatingValue(Number(profile.rating) || 0);
             setReviewsCount(Number(profile.reviews_count) || 0);
+            const existingCats: number[] = Array.isArray(profile.categories) && profile.categories.length > 0
+              ? profile.categories.map((id: any) => Number(id))
+              : profile.primary_category
+              ? [Number(profile.primary_category)]
+              : [];
             setProfileForm({
               business_name: profile.business_name || fullName || "",
               primary_category: profile.primary_category ? String(profile.primary_category) : "",
+              categories: existingCats,
               district: profile.district ? String(profile.district) : "",
               starting_price: String(Number(profile.starting_price) || 5000),
               years_of_experience: String(profile.years_of_experience || 2),
@@ -1279,7 +1362,18 @@ export default function ArtisanDashboard({
                   </label>
                   <select
                     value={profileForm.primary_category}
-                    onChange={(e) => setProfileForm({ ...profileForm, primary_category: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const num = val ? Number(val) : null;
+                      setProfileForm((prev) => ({
+                        ...prev,
+                        primary_category: val,
+                        categories:
+                          num && !prev.categories.includes(num)
+                            ? [num, ...prev.categories]
+                            : prev.categories,
+                      }));
+                    }}
                     className="w-full h-10 px-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] outline-none focus:border-[#EA580C]"
                   >
                     <option value="">Select Trade Category</option>
@@ -1289,6 +1383,38 @@ export default function ArtisanDashboard({
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-[12px] font-bold text-[#0A192F] mb-1.5">
+                    Registered Service Categories (Receive matching jobs for all selected)
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {categoryOptions.map((cat) => {
+                      const checked = profileForm.categories.includes(cat.id);
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() =>
+                            setProfileForm((prev) => ({
+                              ...prev,
+                              categories: checked
+                                ? prev.categories.filter((id) => id !== cat.id)
+                                : [...prev.categories, cat.id],
+                            }))
+                          }
+                          className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition-colors cursor-pointer ${
+                            checked
+                              ? "bg-[#0A192F] border-[#0A192F] text-white"
+                              : "bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] hover:border-[#0A192F]/40"
+                          }`}
+                        >
+                          {cat.name}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div>

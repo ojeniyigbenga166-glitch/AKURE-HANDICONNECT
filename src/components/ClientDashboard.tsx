@@ -2082,6 +2082,7 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                     Category
                   </label>
                   <select
+                    required
                     value={postJobForm.category}
                     onChange={(e) => setPostJobForm({ ...postJobForm, category: Number(e.target.value) })}
                     className="w-full h-[38px] px-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[11px] font-medium text-[#06203D] outline-none focus:border-[#FF8617]"

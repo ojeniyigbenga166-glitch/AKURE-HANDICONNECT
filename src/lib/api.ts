@@ -332,6 +332,7 @@ export const api = {
       password: string;
       business_name?: string;
       primary_category?: number | null;
+      categories?: number[];
       district?: number | null;
       years_of_experience?: number;
       bio?: string;
@@ -437,6 +438,7 @@ export const api = {
       default_area?: string;
       business_name?: string;
       primary_category?: number | null;
+      categories?: number[];
       district?: number | null;
       years_of_experience?: number;
       bio?: string;

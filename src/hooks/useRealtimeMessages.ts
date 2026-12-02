@@ -3,6 +3,7 @@ import { api, getMessageStreamUrl, tokenStorage, UserSession } from "@/lib/api";
 
 export interface MessageNotification {
   id: string;
+  kind?: "message" | "job";
   conversationId: string;
   senderName: string;
   text: string;
@@ -11,12 +12,21 @@ export interface MessageNotification {
 }
 
 export interface RealtimeMessageEventPayload {
-  type: "new_message" | "messages_read" | "offer_updated";
-  conversation_id: number;
+  type: "new_message" | "messages_read" | "offer_updated" | "new_job";
+  conversation_id?: number;
   recipient_role?: "client" | "artisan";
   sender_role?: "client" | "artisan";
   reader_id?: number;
   job_title?: string;
+  job?: {
+    id: number;
+    title: string;
+    category_name?: string;
+    district_name?: string;
+    budget_min?: number;
+    budget_max?: number;
+    created_at?: string;
+  };
   message?: {
     id: number;
     sender: number;
@@ -167,6 +177,30 @@ export function useRealtimeMessages(currentUser: UserSession | null) {
             refreshUnreadSummary();
           } else if (payload.type === "offer_updated") {
             window.dispatchEvent(new CustomEvent("akure:offer_updated", { detail: payload }));
+          } else if (payload.type === "new_job" && payload.job) {
+            const job = payload.job;
+            const jobKey = `job-${job.id}`;
+            window.dispatchEvent(new CustomEvent("akure:new_job", { detail: job }));
+            if (!seenMessageIdsRef.current.has(jobKey)) {
+              seenMessageIdsRef.current.add(jobKey);
+              const budgetText =
+                job.budget_min || job.budget_max
+                  ? `₦${Number(job.budget_min || 0).toLocaleString()}–₦${Number(
+                      job.budget_max || job.budget_min || 0
+                    ).toLocaleString()}`
+                  : "Open Budget";
+              showPopupNotification({
+                id: jobKey,
+                kind: "job",
+                conversationId: "",
+                senderName: `New ${job.category_name || "Service"} Job`,
+                text: `${job.title} · ${job.district_name || "Akure"} · ${budgetText}`,
+                time: job.created_at
+                  ? new Date(job.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                  : "Now",
+                recipientRole: "artisan",
+              });
+            }
           }
         } catch {
           // ignore malformed SSE frame

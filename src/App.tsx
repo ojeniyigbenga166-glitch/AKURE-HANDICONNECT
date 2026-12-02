@@ -89,6 +89,7 @@ export default function App() {
   const [activateForm, setActivateForm] = useState({
     business_name: "",
     primary_category: "",
+    categories: [] as number[],
     district: "",
     bio: "",
     services_offered: "",
@@ -138,8 +139,18 @@ export default function App() {
 
   const handleOpenNotificationChat = async () => {
     if (!notification) return;
-    const { conversationId, recipientRole } = notification;
+    const { conversationId, recipientRole, kind } = notification;
     dismissNotification();
+    if (kind === "job" && hasArtisanRole) {
+      if (activeRole !== "artisan") {
+        await api.auth.switchRole("artisan").then((r) => {
+          if (r.data) setCurrentUser(r.data);
+        });
+      }
+      setArtisanDashboardTab("requests");
+      setCurrentScreen("artisan-dashboard");
+      return;
+    }
     setSelectedConversationId(conversationId);
     if (recipientRole === "artisan" && hasArtisanRole) {
       if (activeRole !== "artisan") {
@@ -324,7 +335,7 @@ export default function App() {
     name: "",
     phone: "",
     email: "",
-    trade: "Plumbing",
+    categories: [] as number[],
     experience: "3-5 years",
     area: "",
     password: "",
@@ -384,6 +395,10 @@ export default function App() {
   const handleActivateRoleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activateModalRole) return;
+    if (activateModalRole === "artisan" && activateForm.categories.length === 0) {
+      setRoleActionError("Please select at least one service category.");
+      return;
+    }
     setRoleActionLoading(true);
     setRoleActionError(null);
 
@@ -392,7 +407,8 @@ export default function App() {
         ? {
             role: "artisan" as const,
             business_name: activateForm.business_name.trim() || currentUser?.full_name || "Artisan Pro",
-            primary_category: activateForm.primary_category ? Number(activateForm.primary_category) : null,
+            primary_category: activateForm.categories[0] ?? null,
+            categories: activateForm.categories,
             district: activateForm.district ? Number(activateForm.district) : null,
             services_offered: activateForm.services_offered.trim(),
             bio: activateForm.bio.trim(),
@@ -555,16 +571,18 @@ export default function App() {
       setAuthError("Please fill in your Gmail/email, phone number, and password.");
       return;
     }
+    if (artisanForm.categories.length === 0) {
+      setAuthError("Please select at least one service category.");
+      return;
+    }
     setAuthLoading(true);
     setAuthError(null);
     const selectedDistrict = akureDistricts.find(
       (d) => d.name.toLowerCase() === artisanForm.area.toLowerCase()
     );
-    const selectedCategory = akureCategories.find(
-      (c) =>
-        c.name.toLowerCase() === artisanForm.trade.toLowerCase() ||
-        c.name.toLowerCase().includes(artisanForm.trade.toLowerCase().split(" ")[0])
-    );
+    const selectedNames = akureCategories
+      .filter((c) => artisanForm.categories.includes(c.id))
+      .map((c) => c.name);
     const parsedYears =
       artisanForm.experience === "1-2 years"
         ? 2
@@ -578,10 +596,11 @@ export default function App() {
       email,
       password: artisanForm.password,
       business_name: artisanForm.name.trim(),
-      primary_category: selectedCategory?.id ?? null,
+      primary_category: artisanForm.categories[0] ?? null,
+      categories: artisanForm.categories,
       district: selectedDistrict?.id ?? null,
       years_of_experience: parsedYears,
-      bio: `Skilled in ${artisanForm.trade} with ${artisanForm.experience} in ${
+      bio: `Skilled in ${selectedNames.join(", ") || "Home Services"} with ${artisanForm.experience} in ${
         artisanForm.area || "Akure"
       }.`,
     });
@@ -1772,29 +1791,38 @@ export default function App() {
                       required
                     />
                   </div>
-                  <div className="grid sm:grid-cols-2 gap-3.5">
-                    <select
-                      value={artisanForm.trade}
-                      onChange={(e) => setArtisanForm({ ...artisanForm, trade: e.target.value })}
-                      className="h-11 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] outline-none focus:border-[#EA580C]"
-                    >
-                      {akureCategories.length > 0 ? (
-                        akureCategories.map((cat) => (
-                          <option key={cat.id} value={cat.name}>
+                  <div>
+                    <label className="text-[12px] font-bold text-[#0A192F] block mb-1.5">
+                      Service Categories (select one or more)
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {akureCategories.map((cat) => {
+                        const checked = artisanForm.categories.includes(cat.id);
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() =>
+                              setArtisanForm((prev) => ({
+                                ...prev,
+                                categories: checked
+                                  ? prev.categories.filter((id) => id !== cat.id)
+                                  : [...prev.categories, cat.id],
+                              }))
+                            }
+                            className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition-colors cursor-pointer ${
+                              checked
+                                ? "bg-[#0A192F] border-[#0A192F] text-white"
+                                : "bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] hover:border-[#0A192F]/40"
+                            }`}
+                          >
                             {cat.name}
-                          </option>
-                        ))
-                      ) : (
-                        <>
-                          <option value="Plumbing">Plumbing</option>
-                          <option value="Electrical">Electrical</option>
-                          <option value="Generator Repair">Generator Repair</option>
-                          <option value="AC & Cooling">AC &amp; Cooling</option>
-                          <option value="Carpentry">Carpentry</option>
-                          <option value="Painting">Painting</option>
-                        </>
-                      )}
-                    </select>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3.5">
                     <select
                       value={artisanForm.experience}
                       onChange={(e) => setArtisanForm({ ...artisanForm, experience: e.target.value })}
@@ -1804,8 +1832,6 @@ export default function App() {
                       <option value="3-5 years">3-5 years</option>
                       <option value="5+ years">5+ years</option>
                     </select>
-                  </div>
-                  <div className="grid sm:grid-cols-2 gap-3.5">
                     <select
                       value={artisanForm.area}
                       onChange={(e) => setArtisanForm({ ...artisanForm, area: e.target.value })}
@@ -1818,15 +1844,15 @@ export default function App() {
                         </option>
                       ))}
                     </select>
-                    <input
-                      type="password"
-                      placeholder="Create Password"
-                      value={artisanForm.password}
-                      onChange={(e) => setArtisanForm({ ...artisanForm, password: e.target.value })}
-                      className="w-full h-11 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
-                      required
-                    />
                   </div>
+                  <input
+                    type="password"
+                    placeholder="Create Password"
+                    value={artisanForm.password}
+                    onChange={(e) => setArtisanForm({ ...artisanForm, password: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
+                    required
+                  />
                   <button
                     type="submit"
                     disabled={authLoading}
@@ -2063,41 +2089,53 @@ export default function App() {
                       required
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11.5px] font-bold text-[#0A192F] mb-1">
-                        Trade Category
-                      </label>
-                      <select
-                        value={activateForm.primary_category}
-                        onChange={(e) => setActivateForm({ ...activateForm, primary_category: e.target.value })}
-                        className="w-full h-10 px-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] outline-none focus:border-[#EA580C]"
-                      >
-                        <option value="">Select Category</option>
-                        {akureCategories.map((c) => (
-                          <option key={c.id} value={c.id}>
+                  <div>
+                    <label className="block text-[11.5px] font-bold text-[#0A192F] mb-1">
+                      Service Categories (select one or more)
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {akureCategories.map((c) => {
+                        const selected = activateForm.categories.includes(c.id);
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() =>
+                              setActivateForm((prev) => ({
+                                ...prev,
+                                categories: selected
+                                  ? prev.categories.filter((id) => id !== c.id)
+                                  : [...prev.categories, c.id],
+                              }))
+                            }
+                            className={`px-2.5 py-1 rounded-lg text-[11.5px] font-semibold border cursor-pointer ${
+                              selected
+                                ? "bg-[#0A192F] border-[#0A192F] text-white"
+                                : "bg-[#F8FAFC] border-[#E2E8F0] text-[#475569]"
+                            }`}
+                          >
                             {c.name}
-                          </option>
-                        ))}
-                      </select>
+                          </button>
+                        );
+                      })}
                     </div>
-                    <div>
-                      <label className="block text-[11.5px] font-bold text-[#0A192F] mb-1">
-                        Base District
-                      </label>
-                      <select
-                        value={activateForm.district}
-                        onChange={(e) => setActivateForm({ ...activateForm, district: e.target.value })}
-                        className="w-full h-10 px-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] outline-none focus:border-[#EA580C]"
-                      >
-                        <option value="">Select District</option>
-                        {akureDistricts.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] font-bold text-[#0A192F] mb-1">
+                      Base District
+                    </label>
+                    <select
+                      value={activateForm.district}
+                      onChange={(e) => setActivateForm({ ...activateForm, district: e.target.value })}
+                      className="w-full h-10 px-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] outline-none focus:border-[#EA580C]"
+                    >
+                      <option value="">Select District</option>
+                      {akureDistricts.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="block text-[11.5px] font-bold text-[#0A192F] mb-1">
@@ -2347,7 +2385,12 @@ export default function App() {
                   {notification.senderName}
                 </p>
                 <p className="text-[11px] text-white/65">
-                  {notification.recipientRole === "artisan" ? "Artisan Inbox" : "Client Messages"} · {notification.time}
+                  {notification.kind === "job"
+                    ? "Category Job Match"
+                    : notification.recipientRole === "artisan"
+                    ? "Artisan Inbox"
+                    : "Client Messages"}{" "}
+                  · {notification.time}
                 </p>
               </div>
             </div>
@@ -2378,7 +2421,7 @@ export default function App() {
               onClick={handleOpenNotificationChat}
               className="px-3.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11.5px] font-bold cursor-pointer"
             >
-              Open Chat
+              {notification.kind === "job" ? "View Job" : "Open Chat"}
             </button>
           </div>
         </div>
