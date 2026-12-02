@@ -923,9 +923,21 @@ export default function App() {
                   )}
                 </button>
 
-                <span className="px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] font-bold text-[#0A192F]">
-                  {currentUser.full_name || currentUser.first_name || currentUser.phone_number}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate("profile")}
+                  title="Open My Profile"
+                  className={`px-3 py-1.5 rounded-full border text-[12px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    currentScreen === "artisan-profile"
+                      ? "bg-[#FFF7ED] border-[#EA580C]/40 text-[#EA580C]"
+                      : "bg-[#F8FAFC] border-[#E2E8F0] text-[#0A192F] hover:border-[#EA580C]/50 hover:text-[#EA580C]"
+                  }`}
+                >
+                  <User className="w-3.5 h-3.5 text-[#EA580C]" />
+                  <span>
+                    {currentUser.full_name || currentUser.first_name || currentUser.phone_number}
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={handleSignOut}

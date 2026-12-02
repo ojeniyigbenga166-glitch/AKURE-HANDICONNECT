@@ -704,13 +704,8 @@ export default function ArtisanDashboard({
             1. EDITORIAL WORKSPACE HEADER (Calm Hierarchy, Zero Badge Clutter)
             ========================================================================= */}
         <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[#E2E8F0]">
-          <button
-            type="button"
-            onClick={() => onNavigate?.("artisan-profile")}
-            className="flex items-center gap-4 text-left group cursor-pointer"
-            title="Open My Profile"
-          >
-            <div className="relative w-13 h-13 rounded-full overflow-hidden border border-[#E2E8F0] group-hover:border-[#EA580C] shrink-0 bg-white transition-colors">
+          <div className="flex items-center gap-4">
+            <div className="relative w-13 h-13 rounded-full overflow-hidden border border-[#E2E8F0] shrink-0 bg-white">
               <Image
                 src={avatarUrl || "/images/hero-artisan.jpg"}
                 alt={artisanName || "Artisan Profile"}
@@ -725,19 +720,14 @@ export default function ArtisanDashboard({
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EA580C]">
                 {artisanTier} · Akure HandiConnect
               </p>
-              <div className="flex items-center gap-2 mt-0.5">
-                <h1 className="text-2xl font-extrabold text-[#0A192F] group-hover:text-[#EA580C] tracking-tight leading-tight transition-colors">
-                  {profileForm.business_name || artisanName || "Artisan Workspace"}
-                </h1>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#F1F5F9] group-hover:bg-[#FFF7ED] text-[#475569] group-hover:text-[#EA580C] transition-colors">
-                  My Profile
-                </span>
-              </div>
+              <h1 className="text-2xl font-extrabold text-[#0A192F] tracking-tight leading-tight mt-0.5">
+                {profileForm.business_name || artisanName || "Artisan Workspace"}
+              </h1>
               <p className="text-[13px] text-[#64748B] font-medium mt-0.5">
                 {artisanTradeLocation}
               </p>
             </div>
-          </button>
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
