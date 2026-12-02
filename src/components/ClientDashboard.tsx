@@ -43,9 +43,10 @@ import { api, tokenStorage } from "@/lib/api";
 interface ClientDashboardProps {
   onNavigate?: (screen: string, payload?: any) => void;
   initialTab?: "home" | "services" | "bookings" | "messages" | "profile";
+  initialConversationId?: string | null;
 }
 
-export default function ClientDashboard({ onNavigate, initialTab }: ClientDashboardProps) {
+export default function ClientDashboard({ onNavigate, initialTab, initialConversationId }: ClientDashboardProps) {
   const [activeTab, setActiveTab] = useState<"home" | "services" | "bookings" | "messages" | "profile">(
     initialTab || "home"
   );
@@ -89,6 +90,11 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
     sender: "pro" | "me";
     text: string;
     time: string;
+    messageType?: "text" | "offer";
+    offerPrice?: number | null;
+    offerEta?: string;
+    offerStatus?: "none" | "pending" | "accepted" | "declined";
+    offerJob?: number | string | null;
   }
 
   interface ConversationItem {
@@ -278,7 +284,7 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
           const mapped: ConversationItem[] = res.data.map((c: any) => ({
             id: String(c.id),
             proName: c.artisan_name || "Akure Artisan",
-            trade: "Verified Pro",
+            trade: c.job_title ? `Re: ${c.job_title}` : "Verified Pro",
             area: "Akure, ONDO",
             avatar: "/images/samuel-adekunle.jpg",
             online: true,
@@ -289,6 +295,13 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
             messages: [],
           }));
           setConversations(mapped);
+          if (initialConversationId) {
+            const match = mapped.find((item) => item.id === String(initialConversationId));
+            if (match) {
+              setActiveTab("messages");
+              handleOpenConversation(match);
+            }
+          }
         }
       });
     }
@@ -377,6 +390,11 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
         sender: m.sender === meId ? "me" : "pro",
         text: m.text,
         time: new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        messageType: m.message_type === "offer" ? "offer" : "text",
+        offerPrice: m.offer_price !== null && m.offer_price !== undefined ? Number(m.offer_price) : null,
+        offerEta: m.offer_eta || "",
+        offerStatus: m.offer_status || "none",
+        offerJob: m.offer_job ?? null,
       }));
       setActiveConversation((prev) =>
         prev && prev.id === conv.id ? { ...prev, unread: 0, messages: mappedMsgs } : prev
@@ -385,6 +403,26 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
         prev.map((c) => (c.id === conv.id ? { ...c, unread: 0, messages: mappedMsgs } : c))
       );
     }
+  };
+
+  const handleRespondOffer = async (messageId: string, action: "accept" | "decline") => {
+    const res =
+      action === "accept"
+        ? await api.messaging.acceptOffer(messageId)
+        : await api.messaging.declineOffer(messageId);
+    if (res.error) {
+      showToast(res.error);
+      return;
+    }
+    showToast(
+      action === "accept"
+        ? "✓ Custom Offer accepted! Booking created and artisan assigned."
+        : "Custom Offer declined."
+    );
+    if (activeConversation) {
+      await handleOpenConversation(activeConversation);
+    }
+    fetchBookings();
   };
 
   const handleStartChatWithArtisan = async (
@@ -873,25 +911,91 @@ export default function ClientDashboard({ onNavigate, initialTab }: ClientDashbo
                     </span>
                   </div>
 
-                  {activeConversation.messages.map((m) => (
-                    <div
-                      key={m.id}
-                      className={`flex flex-col ${m.sender === "me" ? "items-end" : "items-start"}`}
-                    >
+                  {activeConversation.messages.map((m) =>
+                    m.messageType === "offer" ? (
                       <div
-                        className={`max-w-[82%] rounded-2xl px-3 py-2 text-[11.5px] leading-relaxed shadow-2xs ${
-                          m.sender === "me"
-                            ? "bg-[#06203D] text-white rounded-br-xs"
-                            : "bg-white text-[#06203D] border border-[#E2E8F0] rounded-bl-xs"
-                        }`}
+                        key={m.id}
+                        className={`flex flex-col ${m.sender === "me" ? "items-end" : "items-start"}`}
                       >
-                        <p>{m.text}</p>
+                        <div className="w-[88%] sm:w-[78%] rounded-2xl p-3 bg-white border-2 border-[#EA580C]/40 shadow-xs space-y-2">
+                          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-gray-100">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#EA580C]">
+                              Custom Service Offer
+                            </span>
+                            <span
+                              className={`text-[9.5px] font-bold px-2 py-0.5 rounded-full ${
+                                m.offerStatus === "accepted"
+                                  ? "bg-[#E6F9F0] text-[#16A34A]"
+                                  : m.offerStatus === "declined"
+                                  ? "bg-red-50 text-red-600"
+                                  : "bg-[#FFF0E6] text-[#EA580C]"
+                              }`}
+                            >
+                              {m.offerStatus === "accepted"
+                                ? "✓ Offer Accepted"
+                                : m.offerStatus === "declined"
+                                ? "Declined"
+                                : "Pending Your Decision"}
+                            </span>
+                          </div>
+                          <p className="text-[11.5px] text-[#06203D] leading-relaxed">{m.text}</p>
+                          <div className="flex items-center justify-between bg-[#F8FAFC] rounded-xl px-2.5 py-2">
+                            <div>
+                              <span className="text-[9px] text-[#64748B] block">Offer Total</span>
+                              <span className="text-[14px] font-extrabold text-[#06203D] tabular-nums">
+                                ₦{(m.offerPrice || 0).toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="text-right">
+                              <span className="text-[9px] text-[#64748B] block">Delivery ETA</span>
+                              <span className="text-[11px] font-bold text-[#06203D]">
+                                {m.offerEta || "As discussed"}
+                              </span>
+                            </div>
+                          </div>
+                          {m.sender === "pro" && m.offerStatus === "pending" && (
+                            <div className="flex items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => handleRespondOffer(m.id, "decline")}
+                                className="flex-1 py-1.5 rounded-xl border border-[#E2E8F0] text-[#475569] text-[11px] font-bold hover:bg-gray-50 cursor-pointer"
+                              >
+                                Decline
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRespondOffer(m.id, "accept")}
+                                className="flex-1 py-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-[11px] font-bold shadow-2xs cursor-pointer"
+                              >
+                                Accept Offer
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <span className="text-[8.5px] text-[#94A3B8] mt-0.5 px-1 font-medium">
+                          {m.time}
+                        </span>
                       </div>
-                      <span className="text-[8.5px] text-[#94A3B8] mt-0.5 px-1 font-medium">
-                        {m.time}
-                      </span>
-                    </div>
-                  ))}
+                    ) : (
+                      <div
+                        key={m.id}
+                        className={`flex flex-col ${m.sender === "me" ? "items-end" : "items-start"}`}
+                      >
+                        <div
+                          className={`max-w-[82%] rounded-2xl px-3 py-2 text-[11.5px] leading-relaxed shadow-2xs ${
+                            m.sender === "me"
+                              ? "bg-[#06203D] text-white rounded-br-xs"
+                              : "bg-white text-[#06203D] border border-[#E2E8F0] rounded-bl-xs"
+                          }`}
+                        >
+                          <p>{m.text}</p>
+                        </div>
+                        <span className="text-[8.5px] text-[#94A3B8] mt-0.5 px-1 font-medium">
+                          {m.time}
+                        </span>
+                      </div>
+                    )
+                  )}
                 </div>
 
                 {/* Quick Prompts */}

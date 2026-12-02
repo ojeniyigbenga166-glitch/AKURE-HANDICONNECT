@@ -13,8 +13,11 @@ import {
   ChevronDown,
   Star,
   Check,
+  MessageCircle,
+  Briefcase,
+  Clock,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, tokenStorage } from "@/lib/api";
 
 interface ArtisanDetailPageProps {
   onBack?: () => void;
@@ -25,11 +28,18 @@ interface ArtisanDetailPageProps {
 interface ArtisanItem {
   id: string;
   name: string;
+  businessName: string;
   trade: string;
+  primaryCategoryId: number | null;
+  categoryName: string;
+  districtId: number | null;
   location: string;
   locationKey: string;
   rating: number;
   reviewsCount: number;
+  startingPrice: number;
+  workingHours: string;
+  bio: string;
   image: string;
   statusBadge: {
     text: string;
@@ -65,6 +75,19 @@ export default function ArtisanDetailPage({
 
   const [artisansList, setArtisansList] = useState<ArtisanItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [categoriesList, setCategoriesList] = useState<{ id: number; name: string }[]>([]);
+  const [districtsList, setDistrictsList] = useState<{ id: number; name: string; slug: string }[]>([]);
+
+  // Targeted Service Request Modal State ("Request Service")
+  const [requestTarget, setRequestTarget] = useState<ArtisanItem | null>(null);
+  const [reqTitle, setReqTitle] = useState("");
+  const [reqDescription, setReqDescription] = useState("");
+  const [reqBudgetMin, setReqBudgetMin] = useState("10000");
+  const [reqBudgetMax, setReqBudgetMax] = useState("25000");
+  const [reqDistrictId, setReqDistrictId] = useState("");
+  const [reqCategoryId, setReqCategoryId] = useState("");
+  const [reqUrgency, setReqUrgency] = useState<"low" | "medium" | "high">("high");
+  const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
 
   // Sync if selectedCategory prop changes
   useEffect(() => {
@@ -74,9 +97,10 @@ export default function ArtisanDetailPage({
   }, [selectedCategory]);
 
   useEffect(() => {
-    // 1. Fetch live districts
+    // 1. Fetch live districts and categories
     api.catalog.getDistricts().then((res) => {
       if (res.data && res.data.length > 0) {
+        setDistrictsList(res.data);
         const dynamicLocations = [
           { id: "all", label: "All Akure", icon: true },
           ...res.data.map((d: any) => ({
@@ -86,6 +110,11 @@ export default function ArtisanDetailPage({
           })),
         ];
         setLocations(dynamicLocations);
+      }
+    });
+    api.catalog.getCategories().then((res) => {
+      if (res.data && Array.isArray(res.data)) {
+        setCategoriesList(res.data);
       }
     });
   }, []);
@@ -101,24 +130,45 @@ export default function ArtisanDetailPage({
     api.artisans.getDirectory(params).then((res) => {
       setIsLoading(false);
       if (res.data && Array.isArray(res.data)) {
-        const dynamicArtisans = res.data.map((a: any, idx: number) => ({
-          id: String(a.artisan_id || a.id || `artisan-${idx}`),
-          name: a.full_name || a.business_name || "Verified Artisan",
-          trade: `${a.category?.name || "Artisan"} • ${a.years_of_experience || 5}+ years`,
-          location: `${a.district?.name || "Akure"}, Ondo`,
-          locationKey: (a.district?.slug || "all").toLowerCase(),
-          rating: 4.9,
-          reviewsCount: 38,
-          image: idx % 2 === 0 ? "/images/hero-artisan.jpg" : "/images/samuel-adekunle.jpg",
-          statusBadge: {
-            text: "Verified Pro",
-            icon: "★",
-            className: "bg-[#FFEBD8] text-[#EA580C]",
-          },
-          skills: a.bio ? [a.bio] : ["Professional Repair", "Guaranteed Workmanship"],
-          phone: a.user?.phone_number || a.phone_number || "",
-          distanceKm: 1.2 + idx * 0.8,
-        }));
+        const dynamicArtisans: ArtisanItem[] = res.data.map((a: any, idx: number) => {
+          const parsedSkills = a.services_offered
+            ? String(a.services_offered)
+                .split(/[\n,]+/)
+                .map((s: string) => s.trim())
+                .filter(Boolean)
+                .slice(0, 4)
+            : a.bio
+            ? [a.bio]
+            : [a.primary_category_name || "Guaranteed Workmanship"];
+          const districtName = a.district_name || "Akure";
+          const catName = a.primary_category_name || "Verified Artisan";
+
+          return {
+            id: String(a.id || a.artisan_id || `artisan-${idx}`),
+            name: a.full_name || a.business_name || "Verified Artisan",
+            businessName: a.business_name || a.full_name || "Verified Pro",
+            trade: `${catName} • ${a.years_of_experience || 1}+ yrs exp`,
+            primaryCategoryId: a.primary_category ? Number(a.primary_category) : null,
+            categoryName: catName,
+            districtId: a.district ? Number(a.district) : null,
+            location: `${districtName}, Ondo`,
+            locationKey: districtName.toLowerCase().replace(/\s+/g, "-"),
+            rating: Number(a.rating) || 0,
+            reviewsCount: Number(a.reviews_count) || 0,
+            startingPrice: Number(a.starting_price) || 0,
+            workingHours: a.working_hours || "Mon–Sat, 8:00 AM – 6:00 PM",
+            bio: a.bio || "",
+            image: idx % 2 === 0 ? "/images/hero-artisan.jpg" : "/images/samuel-adekunle.jpg",
+            statusBadge: {
+              text: a.is_verified ? "Verified Pro" : "Active Artisan",
+              icon: a.is_verified ? "★" : "•",
+              className: a.is_verified ? "bg-[#FFEBD8] text-[#EA580C]" : "bg-[#EEF4FE] text-[#2563EB]",
+            },
+            skills: parsedSkills,
+            phone: a.phone_number || "",
+            distanceKm: 1.2 + idx * 0.8,
+          };
+        });
         setArtisansList(dynamicArtisans);
       } else {
         setArtisansList([]);
@@ -156,6 +206,75 @@ export default function ArtisanDetailPage({
       type === "call" ? `Calling ${name}...` : `Opening WhatsApp with ${name}...`
     );
     setTimeout(() => setActionNotice(null), 3000);
+  };
+
+  const handleStartDm = async (artisan: ArtisanItem) => {
+    const activeUser = tokenStorage.getUser();
+    if (!activeUser) {
+      setActionNotice("Please sign in to message this artisan.");
+      setTimeout(() => setActionNotice(null), 3000);
+      if (onNavigate) onNavigate("signin");
+      return;
+    }
+    setActionNotice(`Opening chat with ${artisan.name}...`);
+    const res = await api.messaging.startConversation(artisan.id);
+    if (res.data?.id && onNavigate) {
+      onNavigate("messages", { conversationId: String(res.data.id) });
+    } else {
+      setActionNotice(res.error || "Unable to open conversation right now.");
+      setTimeout(() => setActionNotice(null), 3000);
+    }
+  };
+
+  const openRequestModal = (artisan: ArtisanItem) => {
+    const activeUser = tokenStorage.getUser();
+    if (!activeUser) {
+      setActionNotice("Please sign in as a client to request this service.");
+      setTimeout(() => setActionNotice(null), 3000);
+      if (onNavigate) onNavigate("signin");
+      return;
+    }
+    setRequestTarget(artisan);
+    setReqTitle(`${artisan.categoryName} request for ${artisan.businessName}`);
+    setReqDescription("");
+    setReqBudgetMin(String(artisan.startingPrice > 0 ? artisan.startingPrice : 10000));
+    setReqBudgetMax(String(artisan.startingPrice > 0 ? artisan.startingPrice * 2 : 25000));
+    setReqCategoryId(String(artisan.primaryCategoryId || categoriesList[0]?.id || ""));
+    setReqDistrictId(String(artisan.districtId || districtsList[0]?.id || ""));
+    setReqUrgency("high");
+  };
+
+  const handleSubmitServiceRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!requestTarget || !reqTitle.trim() || !reqCategoryId || !reqDistrictId) {
+      setActionNotice("Please complete the request title, category, and district.");
+      setTimeout(() => setActionNotice(null), 3000);
+      return;
+    }
+    setIsSubmittingRequest(true);
+    const res = await api.jobs.postJob({
+      category: Number(reqCategoryId),
+      district: Number(reqDistrictId),
+      title: reqTitle.trim(),
+      description:
+        reqDescription.trim() ||
+        `Direct Buyer Request sent to ${requestTarget.businessName}. Please review and send an offer.`,
+      budget_min: Number(reqBudgetMin) || 5000,
+      budget_max: Number(reqBudgetMax) || 20000,
+      urgency: reqUrgency,
+      target_artisan: Number(requestTarget.id),
+    });
+    setIsSubmittingRequest(false);
+
+    if (res.data) {
+      const target = requestTarget;
+      setRequestTarget(null);
+      setActionNotice(`Buyer Request sent to ${target.name}! They can now DM you a custom offer.`);
+      setTimeout(() => setActionNotice(null), 4000);
+    } else {
+      setActionNotice(res.error || "Could not submit service request.");
+      setTimeout(() => setActionNotice(null), 3500);
+    }
   };
 
   return (
@@ -411,20 +530,38 @@ export default function ArtisanDetailPage({
                     <span className="truncate">{artisan.location}</span>
                   </div>
 
-                  {/* Rating Line */}
-                  <div className="flex items-center gap-1 text-[10.5px] mt-0.5">
-                    <Star className="w-3 h-3 text-[#EA580C] fill-[#EA580C] shrink-0" />
-                    <span className="font-extrabold text-[#06203D]">
-                      {artisan.rating}
-                    </span>
-                    <span className="text-[#64748B] text-[10px]">
-                      ({artisan.reviewsCount} reviews)
+                    {/* Rating & Starting Price Line */}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] mt-0.5">
+                    <div className="flex items-center gap-1">
+                      <Star className="w-3 h-3 text-[#EA580C] fill-[#EA580C] shrink-0" />
+                      <span className="font-extrabold text-[#06203D]">
+                        {artisan.rating > 0 ? artisan.rating.toFixed(1) : "New"}
+                      </span>
+                      <span className="text-[#64748B] text-[10px]">
+                        ({artisan.reviewsCount} reviews)
+                      </span>
+                    </div>
+                    {artisan.startingPrice > 0 && (
+                      <span className="text-[#16A34A] font-extrabold text-[10px] tabular-nums">
+                        From ₦{artisan.startingPrice.toLocaleString()}
+                      </span>
+                    )}
+                    <span className="text-[#64748B] text-[10px] inline-flex items-center gap-0.5">
+                      <Clock className="w-2.5 h-2.5" />
+                      {artisan.workingHours}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Middle Row: Compact Pale-Blue Skill Chips */}
+              {/* Bio snippet if present */}
+              {artisan.bio && (
+                <p className="text-[11px] text-[#475569] leading-relaxed line-clamp-2">
+                  {artisan.bio}
+                </p>
+              )}
+
+              {/* Middle Row: Services Offered Chips */}
               <div className="flex flex-wrap gap-1.5 pt-0.5">
                 {artisan.skills.map((skill, idx) => (
                   <span
@@ -436,8 +573,28 @@ export default function ArtisanDetailPage({
                 ))}
               </div>
 
-              {/* Bottom Row: Call and WhatsApp Contact Buttons */}
-              <div className="grid grid-cols-2 gap-2 mt-0.5 pt-0.5 border-t border-[#F8FAFC]">
+              {/* Bottom Row: Request Service + Message Pro + Call + WhatsApp */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-0.5 pt-2 border-t border-[#F0F2F5]">
+                {/* Request Service (Buyer Request) */}
+                <button
+                  type="button"
+                  onClick={() => openRequestModal(artisan)}
+                  className="bg-[#EA580C] hover:bg-[#C2410C] active:scale-95 text-white text-[11.5px] font-bold py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                >
+                  <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                  <span>Request Service</span>
+                </button>
+
+                {/* Message Pro (In-App DM) */}
+                <button
+                  type="button"
+                  onClick={() => handleStartDm(artisan)}
+                  className="bg-[#0A192F] hover:bg-[#132B4C] active:scale-95 text-white text-[11.5px] font-bold py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Message Pro</span>
+                </button>
+
                 {/* Call Button */}
                 <button
                   type="button"
@@ -449,7 +606,7 @@ export default function ArtisanDetailPage({
                       handleContactAction("call", artisan.name);
                     }
                   }}
-                  className="bg-[#EEF4FE] hover:bg-[#E0ECFF] active:scale-95 text-[#2563EB] text-[12px] font-bold py-2 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  className="bg-[#EEF4FE] hover:bg-[#E0ECFF] active:scale-95 text-[#2563EB] text-[11.5px] font-bold py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                 >
                   <Phone className="w-3.5 h-3.5 text-[#2563EB] stroke-[2.5]" />
                   <span>Call</span>
@@ -465,7 +622,7 @@ export default function ArtisanDetailPage({
                       window.open(`https://wa.me/${cleanPhone}`, "_blank");
                     }
                   }}
-                  className="bg-[#16A34A] hover:bg-[#15803D] active:scale-95 text-white text-[12px] font-bold py-2 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                  className="bg-[#16A34A] hover:bg-[#15803D] active:scale-95 text-white text-[11.5px] font-bold py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer"
                 >
                   {/* WhatsApp Bubble SVG */}
                   <svg
@@ -526,6 +683,162 @@ export default function ArtisanDetailPage({
           ) : null}
         </div>
       </div>
+
+      {/* =========================================================================
+          DIRECT SERVICE REQUEST MODAL (Targeted Buyer Request)
+          ========================================================================= */}
+      {requestTarget && (
+        <div className="fixed inset-0 bg-[#0A192F]/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-md p-5 shadow-xl border border-[#E2E8F0] space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-[#EA580C] bg-[#FFF0E6] px-2.5 py-0.5 rounded-full">
+                  Direct Buyer Request
+                </span>
+                <h3 className="text-[16px] font-extrabold text-[#0A192F] mt-1">
+                  Request {requestTarget.businessName}
+                </h3>
+                <p className="text-[12px] text-[#64748B]">
+                  Send your job details directly to {requestTarget.name} so they can DM you a custom offer.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRequestTarget(null)}
+                className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitServiceRequest} className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-[#0A192F] mb-1">
+                  What do you need done?
+                </label>
+                <input
+                  type="text"
+                  value={reqTitle}
+                  onChange={(e) => setReqTitle(e.target.value)}
+                  placeholder="e.g., Split AC not cooling & gas refill"
+                  className="w-full h-10 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] outline-none focus:border-[#EA580C]"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#0A192F] mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={reqCategoryId}
+                    onChange={(e) => setReqCategoryId(e.target.value)}
+                    className="w-full h-10 px-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] outline-none focus:border-[#EA580C]"
+                    required
+                  >
+                    {categoriesList.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#0A192F] mb-1">
+                    Akure District
+                  </label>
+                  <select
+                    value={reqDistrictId}
+                    onChange={(e) => setReqDistrictId(e.target.value)}
+                    className="w-full h-10 px-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] outline-none focus:border-[#EA580C]"
+                    required
+                  >
+                    {districtsList.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#0A192F] mb-1">
+                    Min Budget (₦)
+                  </label>
+                  <input
+                    type="number"
+                    min={1000}
+                    value={reqBudgetMin}
+                    onChange={(e) => setReqBudgetMin(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] outline-none focus:border-[#EA580C] tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#0A192F] mb-1">
+                    Max Budget (₦)
+                  </label>
+                  <input
+                    type="number"
+                    min={1000}
+                    value={reqBudgetMax}
+                    onChange={(e) => setReqBudgetMax(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] outline-none focus:border-[#EA580C] tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#0A192F] mb-1">
+                  Urgency
+                </label>
+                <select
+                  value={reqUrgency}
+                  onChange={(e) => setReqUrgency(e.target.value as "low" | "medium" | "high")}
+                  className="w-full h-10 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] outline-none focus:border-[#EA580C]"
+                >
+                  <option value="high">Today (Urgent)</option>
+                  <option value="medium">Within 24 Hours</option>
+                  <option value="low">Flexible</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#0A192F] mb-1">
+                  Problem Description &amp; Street Landmark
+                </label>
+                <textarea
+                  rows={3}
+                  value={reqDescription}
+                  onChange={(e) => setReqDescription(e.target.value)}
+                  placeholder="Describe the issue and nearby bus-stop/estate..."
+                  className="w-full p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] outline-none focus:border-[#EA580C]"
+                  required
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setRequestTarget(null)}
+                  className="flex-1 h-10 rounded-xl border border-[#E2E8F0] text-[#475569] text-[13px] font-bold cursor-pointer hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingRequest}
+                  className="flex-1 h-10 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-[13px] font-bold cursor-pointer shadow-xs"
+                >
+                  {isSubmittingRequest ? "Sending..." : "Send Buyer Request"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

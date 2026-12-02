@@ -474,6 +474,7 @@ export const api = {
       budget_min?: number | string;
       budget_max?: number | string;
       urgency?: "low" | "medium" | "high";
+      target_artisan?: number | string;
     }) => {
       const payload = {
         ...jobData,
@@ -615,10 +616,10 @@ export const api = {
       return apiFetch<any[]>("/messages/conversations/");
     },
 
-    startConversation: async (artisanId: string | number, jobId?: string | number) => {
+    startConversation: async (targetUserId: string | number, jobId?: string | number) => {
       return apiFetch<any>("/messages/start/", {
         method: "POST",
-        body: JSON.stringify({ artisan_id: artisanId, job_id: jobId }),
+        body: JSON.stringify({ artisan_id: targetUserId, client_id: targetUserId, job_id: jobId }),
       });
     },
 
@@ -626,11 +627,33 @@ export const api = {
       return apiFetch<any[]>(`/messages/${conversationId}/`);
     },
 
-    sendMessage: async (conversationId: string | number, text: string) => {
+    sendMessage: async (
+      conversationId: string | number,
+      text: string,
+      offer?: { offer_price: number; offer_eta: string; job_id?: string | number }
+    ) => {
       return apiFetch(`/messages/${conversationId}/send/`, {
         method: "POST",
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(
+          offer
+            ? {
+                text,
+                message_type: "offer",
+                offer_price: offer.offer_price,
+                offer_eta: offer.offer_eta,
+                job_id: offer.job_id,
+              }
+            : { text, message_type: "text" }
+        ),
       });
+    },
+
+    acceptOffer: async (messageId: string | number) => {
+      return apiFetch(`/messages/offers/${messageId}/accept/`, { method: "POST" });
+    },
+
+    declineOffer: async (messageId: string | number) => {
+      return apiFetch(`/messages/offers/${messageId}/decline/`, { method: "POST" });
     },
   },
 };

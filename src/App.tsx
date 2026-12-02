@@ -69,10 +69,12 @@ export default function App() {
   const [clientDashboardTab, setClientDashboardTab] = useState<
     "home" | "services" | "bookings" | "messages" | "profile"
   >("home");
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isArtisanMenuOpen, setIsArtisanMenuOpen] = useState(false);
 
   const [akureDistricts, setAkureDistricts] = useState<{ id: number; name: string; slug: string }[]>([]);
+  const [akureCategories, setAkureCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
 
   useEffect(() => {
     const syncAuth = () => setCurrentUser(tokenStorage.getUser());
@@ -85,6 +87,11 @@ export default function App() {
     api.catalog.getDistricts().then((res) => {
       if (res.data && Array.isArray(res.data)) {
         setAkureDistricts(res.data);
+      }
+    });
+    api.catalog.getCategories().then((res) => {
+      if (res.data && Array.isArray(res.data)) {
+        setAkureCategories(res.data);
       }
     });
     return () => {
@@ -122,6 +129,10 @@ export default function App() {
       setSelectedServiceCategory(payload.category);
     } else if (screen !== "artisan-detail") {
       setSelectedServiceCategory(null);
+    }
+
+    if (payload?.conversationId) {
+      setSelectedConversationId(String(payload.conversationId));
     }
 
     if (payload?.tab) {
@@ -252,6 +263,17 @@ export default function App() {
     const selectedDistrict = akureDistricts.find(
       (d) => d.name.toLowerCase() === artisanForm.area.toLowerCase()
     );
+    const selectedCategory = akureCategories.find(
+      (c) =>
+        c.name.toLowerCase() === artisanForm.trade.toLowerCase() ||
+        c.name.toLowerCase().includes(artisanForm.trade.toLowerCase().split(" ")[0])
+    );
+    const parsedYears =
+      artisanForm.experience === "1-2 years"
+        ? 2
+        : artisanForm.experience === "3-5 years"
+        ? 4
+        : 6;
     const res = await api.auth.registerArtisan({
       first_name: firstName,
       last_name: lastName,
@@ -259,7 +281,9 @@ export default function App() {
       email,
       password: artisanForm.password,
       business_name: artisanForm.name.trim(),
+      primary_category: selectedCategory?.id ?? null,
       district: selectedDistrict?.id ?? null,
+      years_of_experience: parsedYears,
       bio: `Skilled in ${artisanForm.trade} with ${artisanForm.experience} in ${
         artisanForm.area || "Akure"
       }.`,
@@ -569,6 +593,7 @@ export default function App() {
               {currentScreen === "client-dashboard" && (
                 <ClientDashboard
                   initialTab={clientDashboardTab}
+                  initialConversationId={selectedConversationId}
                   onNavigate={(screen, payload) =>
                     handleNavigate(screen as ScreenState, payload)
                   }
@@ -1270,12 +1295,22 @@ export default function App() {
                       onChange={(e) => setArtisanForm({ ...artisanForm, trade: e.target.value })}
                       className="h-11 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] outline-none focus:border-[#EA580C]"
                     >
-                      <option value="Plumbing">Plumbing</option>
-                      <option value="Electrical">Electrical</option>
-                      <option value="Generator Repair">Generator Repair</option>
-                      <option value="AC & Cooling">AC &amp; Cooling</option>
-                      <option value="Carpentry">Carpentry</option>
-                      <option value="Painting">Painting</option>
+                      {akureCategories.length > 0 ? (
+                        akureCategories.map((cat) => (
+                          <option key={cat.id} value={cat.name}>
+                            {cat.name}
+                          </option>
+                        ))
+                      ) : (
+                        <>
+                          <option value="Plumbing">Plumbing</option>
+                          <option value="Electrical">Electrical</option>
+                          <option value="Generator Repair">Generator Repair</option>
+                          <option value="AC & Cooling">AC &amp; Cooling</option>
+                          <option value="Carpentry">Carpentry</option>
+                          <option value="Painting">Painting</option>
+                        </>
+                      )}
                     </select>
                     <select
                       value={artisanForm.experience}
