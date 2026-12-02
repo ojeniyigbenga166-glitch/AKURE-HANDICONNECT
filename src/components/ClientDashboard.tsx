@@ -203,7 +203,7 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
   };
 
   const fetchBookings = () => {
-    api.jobs.getMyJobs().then((res) => {
+    api.jobs.getMyJobs("client").then((res) => {
       if (res.data && Array.isArray(res.data)) {
         setMyBookings(res.data);
       }
@@ -279,7 +279,7 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
         }
       });
 
-      api.messaging.getConversations().then((res) => {
+      api.messaging.getConversations("client").then((res) => {
         if (res.data && Array.isArray(res.data)) {
           const mapped: ConversationItem[] = res.data.map((c: any) => ({
             id: String(c.id),
@@ -431,7 +431,7 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
     artisanName: string
   ) => {
     if (!artisanId) return;
-    const res = await api.messaging.startConversation(artisanId, jobId);
+    const res = await api.messaging.startConversation(artisanId, jobId, "artisan");
     if (res.error || !res.data) {
       showToast(res.error || "Could not start conversation.");
       return;

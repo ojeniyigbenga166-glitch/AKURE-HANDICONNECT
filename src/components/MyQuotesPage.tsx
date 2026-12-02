@@ -58,9 +58,9 @@ export default function MyQuotesPage({ onBack, onNavigate }: MyQuotesPageProps) 
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Load user's quotes from my jobs if authenticated
+    // Load user's artisan quotes from my jobs if authenticated
     if (tokenStorage.getAccessToken()) {
-      api.jobs.getMyJobs().then((res) => {
+      api.jobs.getMyJobs("artisan").then((res) => {
         setIsLoading(false);
         if (res.data && Array.isArray(res.data)) {
         const backendQuotes: QuoteItem[] = [];

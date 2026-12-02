@@ -34,7 +34,7 @@ import ArtisanWalletPage from "@/components/ArtisanWalletPage";
 import ArtisanKycPage from "@/components/ArtisanKycPage";
 import FutaDeclutterHub from "@/components/FutaDeclutterHub";
 import GoogleAuthButton from "@/components/GoogleAuthButton";
-import { api, tokenStorage } from "@/lib/api";
+import { api, getUserRoles, tokenStorage, UserSession } from "@/lib/api";
 
 type ScreenState =
   | "client-dashboard"
@@ -54,11 +54,17 @@ type ScreenState =
   | "signup-artisan";
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState<any>(() => tokenStorage.getUser());
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => tokenStorage.getUser());
   const [currentScreen, setCurrentScreen] = useState<ScreenState>(() => {
     const user = tokenStorage.getUser();
-    if (user?.role === "artisan") return "artisan-dashboard";
-    if (user?.role === "client") return "client-dashboard";
+    const roles = getUserRoles(user);
+    const activeRole = user?.active_role || user?.role;
+    if (roles.includes("artisan") && (activeRole === "artisan" || !roles.includes("client"))) {
+      return "artisan-dashboard";
+    }
+    if (roles.includes("client")) {
+      return "client-dashboard";
+    }
     return "welcome";
   });
   const [selectedServiceCategory, setSelectedServiceCategory] = useState<{
@@ -75,18 +81,52 @@ export default function App() {
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isArtisanMenuOpen, setIsArtisanMenuOpen] = useState(false);
+  const [showRoleChooserModal, setShowRoleChooserModal] = useState(false);
+  const [activateModalRole, setActivateModalRole] = useState<"client" | "artisan" | null>(null);
+  const [activateForm, setActivateForm] = useState({
+    business_name: "",
+    primary_category: "",
+    district: "",
+    bio: "",
+    services_offered: "",
+    default_area: "",
+  });
+  const [roleActionLoading, setRoleActionLoading] = useState(false);
+  const [roleActionError, setRoleActionError] = useState<string | null>(null);
 
   const [akureDistricts, setAkureDistricts] = useState<{ id: number; name: string; slug: string }[]>([]);
   const [akureCategories, setAkureCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
+
+  const userRoles = getUserRoles(currentUser);
+  const hasClientRole = userRoles.includes("client");
+  const hasArtisanRole = userRoles.includes("artisan");
+  const hasBothRoles = hasClientRole && hasArtisanRole;
+  const activeRole: "client" | "artisan" =
+    (currentUser?.active_role === "artisan" || currentUser?.role === "artisan") && hasArtisanRole
+      ? "artisan"
+      : hasClientRole
+      ? "client"
+      : hasArtisanRole
+      ? "artisan"
+      : "client";
 
   useEffect(() => {
     const syncAuth = () => setCurrentUser(tokenStorage.getUser());
     const handleExpired = () => {
       setCurrentUser(null);
+      setShowRoleChooserModal(false);
       setCurrentScreen("signin");
     };
     window.addEventListener("akure:logout", syncAuth);
     window.addEventListener("akure:auth_expired", handleExpired);
+    if (tokenStorage.getAccessToken()) {
+      api.auth.getMe().then((res) => {
+        if (res.data) {
+          tokenStorage.setUser(res.data);
+          setCurrentUser(res.data);
+        }
+      });
+    }
     api.catalog.getDistricts().then((res) => {
       if (res.data && Array.isArray(res.data)) {
         setAkureDistricts(res.data);
@@ -116,6 +156,11 @@ export default function App() {
     setIsArtisanMenuOpen(false);
 
     const activeUser = tokenStorage.getUser();
+    const roles = getUserRoles(activeUser);
+    const hasClient = roles.includes("client");
+    const hasArtisan = roles.includes("artisan");
+    const userActiveRole = activeUser?.active_role || activeUser?.role;
+
     if (!activeUser && (protectedClientScreens.includes(screen) || protectedArtisanScreens.includes(screen))) {
       setAuthError("Please sign in or register to access that section.");
       setCurrentScreen("signin");
@@ -123,26 +168,28 @@ export default function App() {
       return;
     }
 
-    if (activeUser && activeUser.role === "client" && protectedArtisanScreens.includes(screen)) {
-      setCurrentScreen("client-dashboard");
+    if (activeUser && protectedArtisanScreens.includes(screen) && !hasArtisan) {
+      setActivateModalRole("artisan");
       return;
     }
 
-    if (activeUser && activeUser.role === "artisan") {
-      if (screen === "client-dashboard") {
-        setArtisanDashboardTab("requests");
-        setCurrentScreen("artisan-dashboard");
-        return;
-      }
-      if (screen === "messages") {
+    if (activeUser && screen === "client-dashboard" && !hasClient) {
+      setActivateModalRole("client");
+      return;
+    }
+
+    if (activeUser && (screen === "messages" || screen === "profile")) {
+      const inArtisanContext =
+        isArtisanScreen || (userActiveRole === "artisan" && hasArtisan) || (!hasClient && hasArtisan);
+      if (inArtisanContext && hasArtisan) {
         if (payload?.conversationId) setSelectedConversationId(String(payload.conversationId));
-        setArtisanDashboardTab("messages");
+        setArtisanDashboardTab(screen === "profile" ? "profile" : "messages");
         setCurrentScreen("artisan-dashboard");
+        window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
-      if (screen === "profile") {
-        setArtisanDashboardTab("profile");
-        setCurrentScreen("artisan-dashboard");
+      if (!hasClient) {
+        setActivateModalRole("client");
         return;
       }
     }
@@ -209,10 +256,102 @@ export default function App() {
     password: "",
   });
 
+  const routeAfterLogin = (user: UserSession | null, offerChooserIfDual = true) => {
+    setCurrentUser(user);
+    setAuthError(null);
+    const roles = getUserRoles(user);
+    if (roles.includes("client") && roles.includes("artisan")) {
+      const preferred = user?.active_role || user?.role;
+      setCurrentScreen(preferred === "artisan" ? "artisan-dashboard" : "client-dashboard");
+      if (offerChooserIfDual) {
+        setShowRoleChooserModal(true);
+      }
+      return;
+    }
+    if (roles.includes("artisan")) {
+      setArtisanDashboardTab("requests");
+      setCurrentScreen("artisan-dashboard");
+    } else {
+      setClientDashboardTab("home");
+      setCurrentScreen("client-dashboard");
+    }
+  };
+
+  const handleSwitchDashboard = async (targetRole: "client" | "artisan") => {
+    setShowRoleChooserModal(false);
+    setIsMobileMenuOpen(false);
+    setIsArtisanMenuOpen(false);
+    const roles = getUserRoles(currentUser);
+    if (!roles.includes(targetRole)) {
+      setRoleActionError(null);
+      setActivateForm((prev) => ({
+        ...prev,
+        business_name: prev.business_name || currentUser?.full_name || "",
+      }));
+      setActivateModalRole(targetRole);
+      return;
+    }
+    setRoleActionLoading(true);
+    const res = await api.auth.switchRole(targetRole);
+    setRoleActionLoading(false);
+    if (res.data) {
+      setCurrentUser(res.data);
+      if (targetRole === "artisan") {
+        setArtisanDashboardTab("requests");
+        setCurrentScreen("artisan-dashboard");
+      } else {
+        setClientDashboardTab("home");
+        setCurrentScreen("client-dashboard");
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleActivateRoleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activateModalRole) return;
+    setRoleActionLoading(true);
+    setRoleActionError(null);
+
+    const payload =
+      activateModalRole === "artisan"
+        ? {
+            role: "artisan" as const,
+            business_name: activateForm.business_name.trim() || currentUser?.full_name || "Artisan Pro",
+            primary_category: activateForm.primary_category ? Number(activateForm.primary_category) : null,
+            district: activateForm.district ? Number(activateForm.district) : null,
+            services_offered: activateForm.services_offered.trim(),
+            bio: activateForm.bio.trim(),
+          }
+        : {
+            role: "client" as const,
+            default_area: activateForm.default_area.trim(),
+          };
+
+    const res = await api.auth.activateRole(payload);
+    setRoleActionLoading(false);
+    if (res.error || !res.data) {
+      setRoleActionError(res.error || "Unable to activate role.");
+      return;
+    }
+    const updatedUser = res.data;
+    setCurrentUser(updatedUser);
+    const activated = activateModalRole;
+    setActivateModalRole(null);
+    if (activated === "artisan") {
+      setArtisanDashboardTab("profile");
+      setCurrentScreen("artisan-dashboard");
+    } else {
+      setClientDashboardTab("home");
+      setCurrentScreen("client-dashboard");
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handleSignIn = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!loginIdentifier.trim() || !loginPassword.trim()) {
-      setAuthError("Please enter your phone number and password.");
+      setAuthError("Please enter your email or phone number and password.");
       return;
     }
     setAuthLoading(true);
@@ -222,13 +361,7 @@ export default function App() {
     if (res.error) {
       setAuthError(res.error);
     } else {
-      const user = tokenStorage.getUser();
-      setCurrentUser(user);
-      if (user?.role === "artisan") {
-        handleNavigate("artisan-dashboard");
-      } else {
-        handleNavigate("client-dashboard");
-      }
+      routeAfterLogin(tokenStorage.getUser(), true);
     }
   };
 
@@ -328,18 +461,13 @@ export default function App() {
   const handleSignOut = () => {
     api.auth.logout();
     setCurrentUser(null);
+    setShowRoleChooserModal(false);
+    setActivateModalRole(null);
     handleNavigate("welcome");
   };
 
   const handleGoogleSuccess = () => {
-    const user = tokenStorage.getUser();
-    setCurrentUser(user);
-    setAuthError(null);
-    if (user?.role === "artisan") {
-      handleNavigate("artisan-dashboard");
-    } else {
-      handleNavigate("client-dashboard");
-    }
+    routeAfterLogin(tokenStorage.getUser(), true);
   };
 
   const isArtisanScreen = [
@@ -399,17 +527,17 @@ export default function App() {
               Home
             </button>
 
-            {currentUser?.role === "client" && (
+            {hasClientRole && (
               <button
                 type="button"
-                onClick={() => handleNavigate("client-dashboard")}
+                onClick={() => handleSwitchDashboard("client")}
                 className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors cursor-pointer ${
                   currentScreen === "client-dashboard"
                     ? "text-[#EA580C] font-bold"
                     : "text-[#475569] hover:text-[#0A192F] font-medium"
                 }`}
               >
-                Marketplace
+                Client Hub
               </button>
             )}
 
@@ -437,8 +565,8 @@ export default function App() {
               FUTA Declutter
             </button>
 
-            {/* Artisan Pro Menu (Only visible after signing in as Artisan) */}
-            {currentUser?.role === "artisan" && (
+            {/* Artisan Pro Menu (Visible whenever Artisan role is active on the account) */}
+            {hasArtisanRole && (
               <div className="relative">
                 <button
                   type="button"
@@ -457,7 +585,7 @@ export default function App() {
                   <div className="absolute left-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-[#E2E8F0] p-1.5 z-50">
                     <button
                       type="button"
-                      onClick={() => handleNavigate("artisan-dashboard")}
+                      onClick={() => handleSwitchDashboard("artisan")}
                       className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] font-semibold text-left cursor-pointer ${
                         currentScreen === "artisan-dashboard"
                           ? "bg-[#FFF7ED] text-[#EA580C]"
@@ -509,17 +637,54 @@ export default function App() {
             )}
           </nav>
 
-          {/* Desktop Auth Actions */}
+          {/* Desktop Auth & Multi-Role Switcher */}
           <div className="hidden md:flex items-center gap-2.5">
             {currentUser ? (
               <div className="flex items-center gap-2">
-                <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider ${
-                  currentUser.role === "artisan"
-                    ? "bg-[#0A192F] text-white"
-                    : "bg-[#FFF7ED] text-[#EA580C]"
-                }`}>
-                  {currentUser.role === "artisan" ? "Artisan Pro" : "Client"}
-                </span>
+                {hasBothRoles ? (
+                  <div className="inline-flex items-center p-0.5 rounded-xl bg-[#F1F5F9] border border-[#E2E8F0]">
+                    <button
+                      type="button"
+                      disabled={roleActionLoading}
+                      onClick={() => handleSwitchDashboard("client")}
+                      className={`px-2.5 py-1 rounded-lg text-[11.5px] font-bold transition-all cursor-pointer ${
+                        activeRole === "client" && !isArtisanScreen
+                          ? "bg-white text-[#EA580C] shadow-xs"
+                          : "text-[#64748B] hover:text-[#0A192F]"
+                      }`}
+                    >
+                      Client Hub
+                    </button>
+                    <button
+                      type="button"
+                      disabled={roleActionLoading}
+                      onClick={() => handleSwitchDashboard("artisan")}
+                      className={`px-2.5 py-1 rounded-lg text-[11.5px] font-bold transition-all cursor-pointer ${
+                        activeRole === "artisan" || isArtisanScreen
+                          ? "bg-[#0A192F] text-white shadow-xs"
+                          : "text-[#64748B] hover:text-[#0A192F]"
+                      }`}
+                    >
+                      Artisan Pro
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRoleActionError(null);
+                      setActivateForm((prev) => ({
+                        ...prev,
+                        business_name: prev.business_name || currentUser?.full_name || "",
+                      }));
+                      setActivateModalRole(hasArtisanRole ? "client" : "artisan");
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-[#EA580C]/40 bg-[#FFF7ED] hover:bg-[#FFEDD5] text-[#EA580C] text-[11.5px] font-bold transition-colors cursor-pointer"
+                  >
+                    {hasArtisanRole ? "+ Activate Client Role" : "+ Become an Artisan"}
+                  </button>
+                )}
+
                 <span className="px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] font-bold text-[#0A192F]">
                   {currentUser.full_name || currentUser.first_name || currentUser.phone_number}
                 </span>
@@ -557,17 +722,60 @@ export default function App() {
           </button>
         </div>
 
-        {/* Mobile Dropdown Menu (Role-Gated) */}
+        {/* Mobile Dropdown Menu (Role-Gated + Switcher) */}
         {isMobileMenuOpen && (
-          <div className="md:hidden border-t border-[#E2E8F0] bg-white px-4 py-3 space-y-1.5">
+          <div className="md:hidden border-t border-[#E2E8F0] bg-white px-4 py-3 space-y-2">
+            {currentUser && (
+              <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-[#F1F5F9]">
+                {hasBothRoles ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchDashboard("client")}
+                      className={`flex-1 py-2 rounded-xl text-[12px] font-bold cursor-pointer ${
+                        activeRole === "client" && !isArtisanScreen
+                          ? "bg-[#EA580C] text-white"
+                          : "bg-[#F1F5F9] text-[#0A192F]"
+                      }`}
+                    >
+                      Client Hub
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchDashboard("artisan")}
+                      className={`flex-1 py-2 rounded-xl text-[12px] font-bold cursor-pointer ${
+                        activeRole === "artisan" || isArtisanScreen
+                          ? "bg-[#0A192F] text-white"
+                          : "bg-[#F1F5F9] text-[#0A192F]"
+                      }`}
+                    >
+                      Artisan Pro
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setRoleActionError(null);
+                      setActivateModalRole(hasArtisanRole ? "client" : "artisan");
+                    }}
+                    className="w-full py-2 rounded-xl border border-[#EA580C]/40 bg-[#FFF7ED] text-[#EA580C] text-[12px] font-bold cursor-pointer"
+                  >
+                    {hasArtisanRole ? "+ Activate Client Role on This Account" : "+ Activate Artisan Role on This Account"}
+                  </button>
+                )}
+              </div>
+            )}
+
             {[
               { id: "welcome" as ScreenState, label: "Home" },
-              ...(currentUser?.role === "client"
-                ? [{ id: "client-dashboard" as ScreenState, label: "Marketplace / Client Hub" }]
+              ...(hasClientRole
+                ? [{ id: "client-dashboard" as ScreenState, label: "Client Hub" }]
                 : []),
               { id: "services" as ScreenState, label: "Browse Services" },
               { id: "futa-declutter" as ScreenState, label: "FUTA Declutter Hub" },
-              ...(currentUser?.role === "artisan"
+              ...(hasArtisanRole
                 ? [
                     { id: "artisan-dashboard" as ScreenState, label: "Artisan Dashboard" },
                     { id: "artisan-quotes" as ScreenState, label: "My Quotes & Bids" },
@@ -706,22 +914,28 @@ export default function App() {
 
                   <div className="flex flex-wrap items-center gap-3 pt-2">
                     {currentUser ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleNavigate(
-                            currentUser.role === "artisan" ? "artisan-dashboard" : "client-dashboard"
-                          )
-                        }
-                        className="px-6 py-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[14.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
-                      >
-                        <span>
-                          {currentUser.role === "artisan"
-                            ? "Open Artisan Dashboard"
-                            : "Open Client Dashboard"}
-                        </span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
+                      <>
+                        {hasClientRole && (
+                          <button
+                            type="button"
+                            onClick={() => handleSwitchDashboard("client")}
+                            className="px-6 py-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[14.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                          >
+                            <span>Open Client Dashboard</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
+                        )}
+                        {hasArtisanRole && (
+                          <button
+                            type="button"
+                            onClick={() => handleSwitchDashboard("artisan")}
+                            className="px-6 py-3.5 rounded-lg bg-[#0A192F] hover:bg-[#1E2E48] text-white font-semibold text-[14.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                          >
+                            <span>Open Artisan Dashboard</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
+                        )}
+                      </>
                     ) : (
                       <>
                         <button
@@ -944,38 +1158,12 @@ export default function App() {
                 <div>
                   <h2 className="text-2xl font-extrabold text-[#0A192F]">Welcome Back</h2>
                   <p className="text-[13.5px] text-[#64748B] mt-1">
-                    Sign in to your Akure HandiConnect account.
+                    Sign in to access your Client Hub, Artisan Pro Dashboard, or both.
                   </p>
                 </div>
 
-                {/* Role Selector for Google Auth */}
-                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F1F5F9]">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedRole("client")}
-                    className={`py-2 rounded-lg text-[12.5px] font-bold transition-all cursor-pointer ${
-                      selectedRole === "client"
-                        ? "bg-white text-[#EA580C] shadow-xs"
-                        : "text-[#64748B] hover:text-[#0A192F]"
-                    }`}
-                  >
-                    Client Account
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedRole("artisan")}
-                    className={`py-2 rounded-lg text-[12.5px] font-bold transition-all cursor-pointer ${
-                      selectedRole === "artisan"
-                        ? "bg-[#0A192F] text-white shadow-xs"
-                        : "text-[#64748B] hover:text-[#0A192F]"
-                    }`}
-                  >
-                    Artisan Pro Account
-                  </button>
-                </div>
-
                 <GoogleAuthButton
-                  role={selectedRole}
+                  role="client"
                   label="Sign in with Google"
                   onSuccess={handleGoogleSuccess}
                   onError={(msg) => setAuthError(msg)}
@@ -1471,10 +1659,10 @@ export default function App() {
               Quick Links
             </h4>
             <div className="grid grid-cols-2 gap-1.5 text-[13px] text-white/80">
-              {currentUser?.role !== "artisan" && (
+              {(!currentUser || hasClientRole) && (
                 <button
                   type="button"
-                  onClick={() => handleNavigate("client-dashboard")}
+                  onClick={() => (currentUser ? handleSwitchDashboard("client") : handleNavigate("client-dashboard"))}
                   className="text-left hover:text-white cursor-pointer"
                 >
                   Client Hub
@@ -1494,10 +1682,10 @@ export default function App() {
               >
                 FUTA Declutter
               </button>
-              {currentUser?.role !== "client" && (
+              {(!currentUser || hasArtisanRole) && (
                 <button
                   type="button"
-                  onClick={() => handleNavigate("artisan-dashboard")}
+                  onClick={() => (currentUser ? handleSwitchDashboard("artisan") : handleNavigate("artisan-dashboard"))}
                   className="text-left hover:text-white cursor-pointer"
                 >
                   Artisan Pro Hub
@@ -1519,6 +1707,233 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* =====================================================================
+          DUAL-ROLE LOGIN CHOOSER MODAL
+          ===================================================================== */}
+      {showRoleChooserModal && hasBothRoles && (
+        <div className="fixed inset-0 bg-[#0A192F]/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#E2E8F0] space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FFF7ED] text-[#EA580C] text-[10.5px] font-bold uppercase tracking-wider">
+                  Multi-Role Account
+                </span>
+                <h3 className="text-[20px] font-extrabold text-[#0A192F] mt-1">
+                  Choose Which Dashboard to Enter
+                </h3>
+                <p className="text-[13px] text-[#64748B] mt-0.5">
+                  Your account has both Client and Artisan roles enabled. You can also switch anytime from the top menu without logging out.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRoleChooserModal(false)}
+                className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3.5">
+              <button
+                type="button"
+                disabled={roleActionLoading}
+                onClick={() => handleSwitchDashboard("client")}
+                className={`p-4 rounded-2xl border-2 text-left space-y-2 transition-all cursor-pointer ${
+                  activeRole === "client"
+                    ? "border-[#EA580C] bg-[#FFF7ED]"
+                    : "border-[#E2E8F0] hover:border-[#EA580C]"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <HomeIcon className="w-5 h-5 text-[#EA580C]" />
+                  {activeRole === "client" && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EA580C] text-white">
+                      Last Used
+                    </span>
+                  )}
+                </div>
+                <div className="text-[15px] font-extrabold text-[#0A192F]">Client Dashboard</div>
+                <p className="text-[12px] text-[#64748B]">
+                  Browse artisans, post requests, manage bookings, and review pros.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                disabled={roleActionLoading}
+                onClick={() => handleSwitchDashboard("artisan")}
+                className={`p-4 rounded-2xl border-2 text-left space-y-2 transition-all cursor-pointer ${
+                  activeRole === "artisan"
+                    ? "border-[#0A192F] bg-[#F1F5F9]"
+                    : "border-[#E2E8F0] hover:border-[#0A192F]"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <Briefcase className="w-5 h-5 text-[#0A192F]" />
+                  {activeRole === "artisan" && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0A192F] text-white">
+                      Last Used
+                    </span>
+                  )}
+                </div>
+                <div className="text-[15px] font-extrabold text-[#0A192F]">Artisan Pro</div>
+                <p className="text-[12px] text-[#64748B]">
+                  Manage services, buyer requests, custom offers, ongoing jobs, and payouts.
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          ACTIVATE ADDITIONAL ROLE MODAL (Same Account, No Duplicate)
+          ===================================================================== */}
+      {activateModalRole && (
+        <div className="fixed inset-0 bg-[#0A192F]/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#E2E8F0] space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FFF7ED] text-[#EA580C] text-[10.5px] font-bold uppercase tracking-wider">
+                  One Account • Multiple Roles
+                </span>
+                <h3 className="text-[18px] font-extrabold text-[#0A192F] mt-1">
+                  {activateModalRole === "artisan"
+                    ? "Activate Artisan Pro Role"
+                    : "Activate Client Role"}
+                </h3>
+                <p className="text-[12.5px] text-[#64748B] mt-0.5">
+                  {activateModalRole === "artisan"
+                    ? `Enable artisan selling & services on ${currentUser?.email} without creating a second account.`
+                    : `Enable booking & hiring Akure artisans on ${currentUser?.email} without creating a second account.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActivateModalRole(null)}
+                className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {roleActionError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[12px] font-semibold">
+                {roleActionError}
+              </div>
+            )}
+
+            <form onSubmit={handleActivateRoleSubmit} className="space-y-3">
+              {activateModalRole === "artisan" ? (
+                <>
+                  <div>
+                    <label className="block text-[11.5px] font-bold text-[#0A192F] mb-1">
+                      Business / Trade Name
+                    </label>
+                    <input
+                      type="text"
+                      value={activateForm.business_name}
+                      onChange={(e) => setActivateForm({ ...activateForm, business_name: e.target.value })}
+                      placeholder="e.g. CoolAir AC Services Akure"
+                      className="w-full h-10 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] outline-none focus:border-[#EA580C]"
+                      required
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11.5px] font-bold text-[#0A192F] mb-1">
+                        Trade Category
+                      </label>
+                      <select
+                        value={activateForm.primary_category}
+                        onChange={(e) => setActivateForm({ ...activateForm, primary_category: e.target.value })}
+                        className="w-full h-10 px-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] outline-none focus:border-[#EA580C]"
+                      >
+                        <option value="">Select Category</option>
+                        {akureCategories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11.5px] font-bold text-[#0A192F] mb-1">
+                        Base District
+                      </label>
+                      <select
+                        value={activateForm.district}
+                        onChange={(e) => setActivateForm({ ...activateForm, district: e.target.value })}
+                        className="w-full h-10 px-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] outline-none focus:border-[#EA580C]"
+                      >
+                        <option value="">Select District</option>
+                        {akureDistricts.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] font-bold text-[#0A192F] mb-1">
+                      Services Offered
+                    </label>
+                    <input
+                      type="text"
+                      value={activateForm.services_offered}
+                      onChange={(e) => setActivateForm({ ...activateForm, services_offered: e.target.value })}
+                      placeholder="e.g. Split AC Servicing, Gas Refill, Installation"
+                      className="w-full h-10 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] outline-none focus:border-[#EA580C]"
+                    />
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <label className="block text-[11.5px] font-bold text-[#0A192F] mb-1">
+                    Default Akure Area (Optional)
+                  </label>
+                  <select
+                    value={activateForm.default_area}
+                    onChange={(e) => setActivateForm({ ...activateForm, default_area: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12.5px] outline-none focus:border-[#EA580C]"
+                  >
+                    <option value="">Select Default Area</option>
+                    {akureDistricts.map((d) => (
+                      <option key={d.id} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setActivateModalRole(null)}
+                  className="flex-1 h-10 rounded-xl border border-[#E2E8F0] text-[#475569] text-[13px] font-bold cursor-pointer hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={roleActionLoading}
+                  className="flex-1 h-10 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-[13px] font-bold cursor-pointer shadow-xs"
+                >
+                  {roleActionLoading
+                    ? "Activating..."
+                    : activateModalRole === "artisan"
+                    ? "Activate Artisan Role"
+                    : "Activate Client Role"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

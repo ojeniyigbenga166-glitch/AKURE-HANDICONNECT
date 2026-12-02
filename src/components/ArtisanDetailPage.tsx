@@ -17,7 +17,7 @@ import {
   Briefcase,
   Clock,
 } from "lucide-react";
-import { api, tokenStorage } from "@/lib/api";
+import { api, getUserRoles, tokenStorage } from "@/lib/api";
 
 interface ArtisanDetailPageProps {
   onBack?: () => void;
@@ -216,10 +216,15 @@ export default function ArtisanDetailPage({
       if (onNavigate) onNavigate("signin");
       return;
     }
+    if (!getUserRoles(activeUser).includes("client")) {
+      setActionNotice("Activate your Client role from the top menu to message & book artisans.");
+      setTimeout(() => setActionNotice(null), 4000);
+      return;
+    }
     setActionNotice(`Opening chat with ${artisan.name}...`);
-    const res = await api.messaging.startConversation(artisan.id);
+    const res = await api.messaging.startConversation(artisan.id, undefined, "artisan");
     if (res.data?.id && onNavigate) {
-      onNavigate("messages", { conversationId: String(res.data.id) });
+      onNavigate("client-dashboard", { tab: "messages", conversationId: String(res.data.id) });
     } else {
       setActionNotice(res.error || "Unable to open conversation right now.");
       setTimeout(() => setActionNotice(null), 3000);
@@ -232,6 +237,11 @@ export default function ArtisanDetailPage({
       setActionNotice("Please sign in as a client to request this service.");
       setTimeout(() => setActionNotice(null), 3000);
       if (onNavigate) onNavigate("signin");
+      return;
+    }
+    if (!getUserRoles(activeUser).includes("client")) {
+      setActionNotice("Activate your Client role from the top menu to send service requests.");
+      setTimeout(() => setActionNotice(null), 4000);
       return;
     }
     setRequestTarget(artisan);

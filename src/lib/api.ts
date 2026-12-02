@@ -47,12 +47,27 @@ export interface UserSession {
   last_name?: string;
   full_name?: string;
   role: "client" | "artisan" | "admin";
+  active_role?: "client" | "artisan" | "admin";
+  roles?: ("client" | "artisan")[];
+  is_client?: boolean;
+  is_artisan?: boolean;
   email?: string;
   is_verified?: boolean;
   date_joined?: string;
   artisan_profile?: ArtisanProfileSession;
   client_profile?: ClientProfileSession;
   [key: string]: any;
+}
+
+export function getUserRoles(user: UserSession | null | undefined): ("client" | "artisan")[] {
+  if (!user) return [];
+  if (Array.isArray(user.roles) && user.roles.length > 0) {
+    return user.roles.filter((r): r is "client" | "artisan" => r === "client" || r === "artisan");
+  }
+  const derived: ("client" | "artisan")[] = [];
+  if (user.is_client || user.client_profile || user.role === "client") derived.push("client");
+  if (user.is_artisan || user.artisan_profile || user.role === "artisan") derived.push("artisan");
+  return derived;
 }
 
 export const tokenStorage = {
@@ -362,6 +377,37 @@ export const api = {
     getMe: async () => {
       return apiFetch<UserSession>("/accounts/me/");
     },
+
+    activateRole: async (data: {
+      role: "client" | "artisan";
+      default_area?: string;
+      business_name?: string;
+      primary_category?: number | null;
+      district?: number | null;
+      years_of_experience?: number;
+      bio?: string;
+      services_offered?: string;
+    }) => {
+      const res = await apiFetch<UserSession>("/accounts/roles/activate/", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+      if (res.data) {
+        tokenStorage.setUser(res.data);
+      }
+      return res;
+    },
+
+    switchRole: async (role: "client" | "artisan") => {
+      const res = await apiFetch<UserSession>("/accounts/roles/switch/", {
+        method: "POST",
+        body: JSON.stringify({ role }),
+      });
+      if (res.data) {
+        tokenStorage.setUser(res.data);
+      }
+      return res;
+    },
   },
 
   // ---------------------------------------------------------------------------
@@ -456,8 +502,8 @@ export const api = {
       return apiFetch<any[]>(qs ? `/jobs/?${qs}` : "/jobs/");
     },
 
-    getMyJobs: async () => {
-      return apiFetch<any[]>("/jobs/my/");
+    getMyJobs: async (asRole?: "client" | "artisan") => {
+      return apiFetch<any[]>(asRole ? `/jobs/my/?as=${asRole}` : "/jobs/my/");
     },
 
     getDetail: async (jobId: string | number) => {
@@ -612,14 +658,26 @@ export const api = {
   // Direct Messaging
   // ---------------------------------------------------------------------------
   messaging: {
-    getConversations: async () => {
-      return apiFetch<any[]>("/messages/conversations/");
+    getConversations: async (asRole?: "client" | "artisan") => {
+      return apiFetch<any[]>(asRole ? `/messages/conversations/?as=${asRole}` : "/messages/conversations/");
     },
 
-    startConversation: async (targetUserId: string | number, jobId?: string | number) => {
+    startConversation: async (
+      targetUserId: string | number,
+      jobId?: string | number,
+      targetRole?: "artisan" | "client"
+    ) => {
+      const payload: Record<string, any> = { job_id: jobId };
+      if (targetRole === "client") {
+        payload.client_id = targetUserId;
+      } else if (targetRole === "artisan") {
+        payload.artisan_id = targetUserId;
+      } else {
+        payload.user_id = targetUserId;
+      }
       return apiFetch<any>("/messages/start/", {
         method: "POST",
-        body: JSON.stringify({ artisan_id: targetUserId, client_id: targetUserId, job_id: jobId }),
+        body: JSON.stringify(payload),
       });
     },
 

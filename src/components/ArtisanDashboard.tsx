@@ -112,6 +112,7 @@ export default function ArtisanDashboard({
   const [completedJob, setCompletedJob] = useState(false);
   const [isSubmittingQuote, setIsSubmittingQuote] = useState(false);
   const [isLoadingJobs, setIsLoadingJobs] = useState(true);
+  const [passedJobIds, setPassedJobIds] = useState<string[]>([]);
 
   // Live metrics & wallet state
   const [walletBalance, setWalletBalance] = useState<number>(0);
@@ -180,7 +181,7 @@ export default function ArtisanDashboard({
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const loadConversations = async (selectId?: string) => {
-    const res = await api.messaging.getConversations();
+    const res = await api.messaging.getConversations("artisan");
     if (res.data && Array.isArray(res.data)) {
       const mapped: DMConversation[] = res.data.map((c: any) => ({
         id: String(c.id),
@@ -243,7 +244,7 @@ export default function ArtisanDashboard({
       showToast("Client chat unavailable for this job.");
       return;
     }
-    const res = await api.messaging.startConversation(job.clientId, job.id);
+    const res = await api.messaging.startConversation(job.clientId, job.id, "client");
     if (res.data?.id) {
       setWorkspaceTab("messages");
       setOfferJobId(job.id);
@@ -415,8 +416,8 @@ export default function ArtisanDashboard({
       }
     });
 
-    // 4. Fetch active assigned jobs from user's live assignments
-    api.jobs.getMyJobs().then((res) => {
+    // 4. Fetch active assigned jobs from user's live artisan assignments
+    api.jobs.getMyJobs("artisan").then((res) => {
       if (res.data && Array.isArray(res.data)) {
         const assigned = res.data.find(
           (j: any) => j.status === "in_progress" || j.status === "assigned"
@@ -429,7 +430,9 @@ export default function ArtisanDashboard({
   }, []);
 
   const filteredJobs = openJobs.filter(
-    (job) => selectedDistrict === "all" || job.districtKey === selectedDistrict
+    (job) =>
+      !passedJobIds.includes(job.id) &&
+      (selectedDistrict === "all" || job.districtKey === selectedDistrict)
   );
 
   const showToast = (msg: string) => {
@@ -819,33 +822,33 @@ export default function ArtisanDashboard({
                 </button>
               </div>
 
-              {/* Complete Job Button */}
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await api.jobs.completeJob(activeAssignedJob.id);
-                  if (!res.error) {
-                    setCompletedJob(true);
-                    showToast("Job marked as Completed! Payout released to wallet.");
-                    api.wallet.getSummary().then((w) => {
-                      if (w.data?.available_balance !== undefined) {
-                        setWalletBalance(Number(w.data.available_balance) || 0);
+              {/* Ongoing Job Status & DM Shortcut */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9]">
+                <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#15803D] bg-[#E6F9F0] px-3 py-1.5 rounded-xl">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Active Booking • Client releases payment on completion</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (activeAssignedJob.client) {
+                      const res = await api.messaging.startConversation(
+                        activeAssignedJob.client,
+                        activeAssignedJob.id,
+                        "client"
+                      );
+                      if (res.data?.id) {
+                        setWorkspaceTab("messages");
+                        await loadConversations(String(res.data.id));
                       }
-                    });
-                  } else {
-                    showToast(res.error);
-                  }
-                }}
-                disabled={completedJob}
-                className={`w-full py-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
-                  completedJob
-                    ? "bg-gray-100 text-[#10B981] border border-[#10B981]/30 cursor-default"
-                    : "bg-[#0A192F] hover:bg-[#132B4C] text-white shadow-2xs"
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{completedJob ? "Completed & Paid" : "Mark Job as Completed"}</span>
-              </button>
+                    }
+                  }}
+                  className="bg-[#0A192F] hover:bg-[#132B4C] text-white text-[11.5px] font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>Message Client</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -944,7 +947,18 @@ export default function ArtisanDashboard({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPassedJobIds((prev) => [...prev, job.id]);
+                            showToast("Request dismissed from your feed.");
+                          }}
+                          className="border border-[#E2E8F0] hover:bg-gray-100 text-[#64748B] text-[12px] font-bold px-2.5 py-2 rounded-xl transition-colors cursor-pointer"
+                        >
+                          Pass
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => handleMessageBuyer(job)}
