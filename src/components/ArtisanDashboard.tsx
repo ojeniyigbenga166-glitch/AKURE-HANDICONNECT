@@ -24,11 +24,14 @@ import {
   MessageCircle,
   Tag,
   Save,
+  ShieldCheck,
 } from "lucide-react";
 import { api, tokenStorage } from "@/lib/api";
 
 interface ArtisanDashboardProps {
-  onNavigate?: (screen: string) => void;
+  onNavigate?: (screen: string, payload?: any) => void;
+  initialTab?: "requests" | "messages" | "profile";
+  initialConversationId?: string | null;
 }
 
 interface OpenJob {
@@ -74,11 +77,33 @@ interface DMMessage {
   createdAt: string;
 }
 
-export default function ArtisanDashboard({ onNavigate }: ArtisanDashboardProps) {
+export default function ArtisanDashboard({
+  onNavigate,
+  initialTab,
+  initialConversationId,
+}: ArtisanDashboardProps) {
   const [isOnline, setIsOnline] = useState(true);
   const [selectedDistrict, setSelectedDistrict] = useState("all");
-  const [workspaceTab, setWorkspaceTab] = useState<"requests" | "messages" | "profile">("requests");
+  const [workspaceTab, setWorkspaceTab] = useState<"requests" | "messages" | "profile">(
+    initialTab || "requests"
+  );
   const [activeTab, setActiveTab] = useState<"jobs" | "quotes" | "wallet" | "profile">("jobs");
+
+  useEffect(() => {
+    if (initialTab) {
+      setWorkspaceTab(initialTab);
+    }
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (initialConversationId && conversations.length > 0) {
+      const match = conversations.find((c) => c.id === String(initialConversationId));
+      if (match) {
+        setWorkspaceTab("messages");
+        handleOpenConversation(match);
+      }
+    }
+  }, [initialConversationId, conversations.length]);
   const [quotingJob, setQuotingJob] = useState<OpenJob | null>(null);
   const [quotePrice, setQuotePrice] = useState("");
   const [quoteEta, setQuoteEta] = useState("Within 45 mins");
@@ -446,193 +471,210 @@ export default function ArtisanDashboard({ onNavigate }: ArtisanDashboardProps) 
   };
 
   return (
-    <div className="flex-1 flex flex-col justify-between overflow-hidden bg-[#F7F8FC] select-none relative">
+    <div className="flex-1 flex flex-col justify-between overflow-hidden bg-[#F8FAFC] select-none relative">
       {/* Scrollable Content Container */}
-      <div className="flex-1 overflow-y-auto no-scrollbar px-4 pt-1.5 pb-20">
+      <div className="flex-1 overflow-y-auto no-scrollbar px-0 sm:px-2 pt-2 pb-20 md:pb-8">
         {/* =========================================================================
-            1. TOP HEADER: Artisan Profile, Verified Badge, Online Toggle & Bell
+            1. ARTISAN PRO HEADER & VIEW SWITCHER (Matches Desktop Web Hierarchy)
             ========================================================================= */}
-        <div className="flex items-start justify-between py-1">
-          {/* Artisan Identity Column */}
-          <div className="flex items-center gap-2.5">
-            <div className="relative w-12 h-12 rounded-full overflow-hidden border border-black/10 shrink-0 bg-gray-100 shadow-2xs">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Left: Artisan Pro Identity + Online Status */}
+          <div className="flex flex-wrap items-center gap-3.5">
+            <div className="relative w-14 h-14 rounded-full overflow-hidden border border-[#E2E8F0] shrink-0 bg-gray-100 shadow-2xs">
               <Image
                 src="/images/hero-artisan.jpg"
                 alt={artisanName || "Artisan Profile"}
                 fill
-                sizes="48px"
+                sizes="56px"
                 className="object-cover object-top"
                 priority
               />
-              <div className="w-3.5 h-3.5 rounded-full bg-[#10B981] border-2 border-white flex items-center justify-center absolute bottom-0 right-0">
-                <Check className="w-2 h-2 text-white stroke-[3.5]" />
+              <div className="w-4 h-4 rounded-full bg-[#16A34A] border-2 border-white flex items-center justify-center absolute bottom-0 right-0">
+                <Check className="w-2.5 h-2.5 text-white stroke-[3.5]" />
               </div>
             </div>
 
-            <div className="flex flex-col">
-              <div className="flex items-center gap-1.5">
-                <h2 className="text-[14.5px] font-extrabold text-[#06203D] leading-tight">
-                  {artisanName}
-                </h2>
-                <span className="bg-[#FFEBD8] text-[#EA580C] text-[9px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md bg-[#0A192F] text-white text-[10px] font-bold uppercase tracking-wider">
+                  Artisan Pro Workspace
+                </span>
+                <span className="bg-[#FFF0E6] text-[#EA580C] text-[10.5px] font-extrabold px-2 py-0.5 rounded-md flex items-center gap-1">
                   <span>✦</span> {artisanTier}
                 </span>
               </div>
-              <p className="text-[10.5px] text-[#64748B] font-medium leading-tight mt-0.5">
+              <h2 className="text-[18px] sm:text-[20px] font-extrabold text-[#0A192F] leading-tight">
+                {profileForm.business_name || artisanName || "Verified Artisan"}
+              </h2>
+              <p className="text-[12.5px] text-[#64748B] font-medium">
                 {artisanTradeLocation}
               </p>
             </div>
           </div>
 
-          {/* Action Bell */}
-          <button
-            type="button"
-            className="relative w-8 h-8 rounded-full bg-white border border-[#E5E7EB] shadow-2xs flex items-center justify-center text-[#111827] hover:bg-gray-50 transition-colors cursor-pointer mt-1"
-            aria-label="Job Notifications"
-          >
-            <Bell className="w-4 h-4 stroke-[2]" />
-            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#EA580C] ring-1 ring-white" />
-          </button>
+          {/* Right: Availability Toggle + Sub-page Quick Links */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleToggleOnline}
+              className={`px-3.5 py-2 rounded-xl border text-[12px] font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                isOnline
+                  ? "bg-[#E6F9F0] border-[#16A34A]/30 text-[#15803D]"
+                  : "bg-[#F1F5F9] border-[#CBD5E1] text-[#475569]"
+              }`}
+            >
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  isOnline ? "bg-[#16A34A] animate-pulse" : "bg-[#94A3B8]"
+                }`}
+              />
+              <span>{isOnline ? "Online • Accepting Requests" : "Offline / Busy"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate?.("artisan-quotes")}
+              className="px-3 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-gray-100 text-[#0A192F] text-[12px] font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5 text-[#EA580C]" />
+              <span>My Quotes</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate?.("artisan-wallet")}
+              className="px-3 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-gray-100 text-[#0A192F] text-[12px] font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Wallet className="w-3.5 h-3.5 text-[#16A34A]" />
+              <span>Wallet</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate?.("artisan-kyc")}
+              className="px-3 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-gray-100 text-[#0A192F] text-[12px] font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[#2563EB]" />
+              <span>KYC</span>
+            </button>
+          </div>
         </div>
 
         {/* =========================================================================
-            2. AVAILABILITY TOGGLE BAR
+            2. LIVE ARTISAN METRICS STRIP
             ========================================================================= */}
-        <div className="bg-white rounded-2xl p-2.5 border border-[#F0F2F5] shadow-2xs flex items-center justify-between mt-2.5">
-          <div className="flex items-center gap-2">
-            <span
-              className={`w-2.5 h-2.5 rounded-full ${
-                isOnline ? "bg-[#10B981] animate-pulse" : "bg-[#94A3B8]"
-              }`}
-            />
-            <div className="flex flex-col">
-              <span className="text-[11.5px] font-bold text-[#06203D] leading-tight">
-                {isOnline ? "Accepting Jobs in Akure" : "Currently Offline / Busy"}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+          <button
+            type="button"
+            onClick={() => onNavigate?.("artisan-wallet")}
+            className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-2xs text-left hover:border-[#EA580C]/40 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11.5px] text-[#64748B] font-semibold uppercase tracking-wider">
+                Available Wallet
               </span>
-              <span className="text-[9.5px] text-[#64748B] leading-none mt-0.5">
-                {isOnline
-                  ? "Clients can view and send you direct job dispatches"
-                  : "You will not receive new incoming emergency calls"}
+              <span className="text-[11px] font-bold text-[#16A34A] flex items-center gap-1">
+                <TrendingUp className="w-3.5 h-3.5" /> View Payouts
               </span>
             </div>
-          </div>
-
-          {/* Toggle Switch */}
-          <button
-            type="button"
-            onClick={handleToggleOnline}
-            className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer ${
-              isOnline ? "bg-[#10B981]" : "bg-[#CBD5E1]"
-            }`}
-            aria-label="Toggle Online Status"
-          >
-            <div
-              className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform transform absolute top-0.5 ${
-                isOnline ? "translate-x-5.5" : "translate-x-0.5"
-              }`}
-            />
-          </button>
-        </div>
-
-        {/* =========================================================================
-            3. PERFORMANCE & EARNINGS STRIP (3 Live Metric Cards)
-            ========================================================================= */}
-        <div className="grid grid-cols-3 gap-2 mt-2.5">
-          <div className="bg-white rounded-2xl p-2.5 border border-[#F0F2F5] shadow-2xs flex flex-col items-center text-center">
-            <span className="text-[13px] font-extrabold text-[#06203D] leading-tight tabular-nums">
+            <div className="text-[22px] font-extrabold text-[#0A192F] mt-1 tabular-nums">
               ₦{walletBalance.toLocaleString()}
-            </span>
-            <span className="text-[9px] text-[#64748B] font-semibold mt-0.5">
-              Wallet Balance
-            </span>
-            <div className="flex items-center gap-0.5 text-[#10B981] text-[8.5px] font-bold mt-1">
-              <TrendingUp className="w-2.5 h-2.5" /> Available
             </div>
-          </div>
+          </button>
 
-          <div className="bg-white rounded-2xl p-2.5 border border-[#F0F2F5] shadow-2xs flex flex-col items-center text-center">
-            <div className="flex items-center gap-0.5 text-[#EA580C]">
-              <Star className="w-3 h-3 fill-[#EA580C]" />
-              <span className="text-[13px] font-extrabold text-[#06203D] leading-tight tabular-nums">
+          <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-2xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11.5px] text-[#64748B] font-semibold uppercase tracking-wider">
+                Client Rating
+              </span>
+              <span className="text-[11px] font-bold text-[#2563EB]">
+                {reviewsCount} Reviews
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 mt-1">
+              <Star className="w-5 h-5 text-[#EA580C] fill-[#EA580C]" />
+              <span className="text-[22px] font-extrabold text-[#0A192F] tabular-nums">
                 {ratingValue > 0 ? ratingValue.toFixed(1) : "New"}
               </span>
             </div>
-            <span className="text-[9px] text-[#64748B] font-semibold mt-0.5">
-              {reviewsCount} Reviews
-            </span>
-            <span className="text-[8.5px] text-[#2563EB] font-bold mt-1">
-              {artisanTier}
-            </span>
           </div>
 
-          <div className="bg-white rounded-2xl p-2.5 border border-[#F0F2F5] shadow-2xs flex flex-col items-center text-center">
-            <span className="text-[13px] font-extrabold text-[#EA580C] leading-tight tabular-nums">
-              {filteredJobs.filter((j) => j.isDirectRequest).length}
-            </span>
-            <span className="text-[9px] text-[#64748B] font-semibold mt-0.5">
-              Direct Requests
-            </span>
-            <span className="text-[8.5px] text-[#10B981] font-bold mt-1">
-              {filteredJobs.length} Open Leads
-            </span>
+          <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-2xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11.5px] text-[#64748B] font-semibold uppercase tracking-wider">
+                Buyer Requests
+              </span>
+              <span className="text-[11px] font-bold text-[#16A34A]">
+                {filteredJobs.length} Open Leads
+              </span>
+            </div>
+            <div className="text-[22px] font-extrabold text-[#EA580C] mt-1 tabular-nums">
+              {filteredJobs.filter((j) => j.isDirectRequest).length} Direct
+            </div>
           </div>
         </div>
 
         {/* =========================================================================
-            3B. WORKSPACE NAVIGATION TABS (Buyer Requests | Messages | My Profile)
+            3. ARTISAN WORKSPACE NAVIGATION TABS (Buyer Requests | Buyer DMs | My Profile)
             ========================================================================= */}
-        <div className="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-[#E2E8F0] shadow-2xs mt-3">
-          <button
-            type="button"
-            onClick={() => setWorkspaceTab("requests")}
-            className={`py-2 px-2 rounded-xl text-[11.5px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              workspaceTab === "requests"
-                ? "bg-[#0A192F] text-white shadow-xs"
-                : "text-[#475569] hover:bg-[#F8FAFC]"
-            }`}
-          >
-            <Briefcase className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Buyer Requests</span>
-            {filteredJobs.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[9.5px] bg-[#EA580C] text-white font-extrabold tabular-nums">
-                {filteredJobs.length}
-              </span>
-            )}
-          </button>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
+          <div className="flex flex-wrap items-center gap-1.5 bg-white border border-[#E2E8F0] p-1 rounded-xl shadow-2xs w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setWorkspaceTab("requests")}
+              className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-[12.5px] font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                workspaceTab === "requests"
+                  ? "bg-[#0A192F] text-white shadow-xs"
+                  : "text-[#475569] hover:text-[#0A192F] hover:bg-[#F8FAFC]"
+              }`}
+            >
+              <Briefcase className="w-4 h-4 shrink-0" />
+              <span>Buyer Requests</span>
+              {filteredJobs.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] bg-[#EA580C] text-white font-extrabold tabular-nums">
+                  {filteredJobs.length}
+                </span>
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setWorkspaceTab("messages");
-              loadConversations();
-            }}
-            className={`py-2 px-2 rounded-xl text-[11.5px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              workspaceTab === "messages"
-                ? "bg-[#0A192F] text-white shadow-xs"
-                : "text-[#475569] hover:bg-[#F8FAFC]"
-            }`}
-          >
-            <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Messages (DMs)</span>
-            {conversations.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[9.5px] bg-[#2563EB] text-white font-extrabold tabular-nums">
-                {conversations.length}
-              </span>
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setWorkspaceTab("messages");
+                loadConversations();
+              }}
+              className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-[12.5px] font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                workspaceTab === "messages"
+                  ? "bg-[#0A192F] text-white shadow-xs"
+                  : "text-[#475569] hover:text-[#0A192F] hover:bg-[#F8FAFC]"
+              }`}
+            >
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span>Buyer DMs &amp; Offers</span>
+              {conversations.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] bg-[#2563EB] text-white font-extrabold tabular-nums">
+                  {conversations.length}
+                </span>
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setWorkspaceTab("profile")}
-            className={`py-2 px-2 rounded-xl text-[11.5px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              workspaceTab === "profile"
-                ? "bg-[#0A192F] text-white shadow-xs"
-                : "text-[#475569] hover:bg-[#F8FAFC]"
-            }`}
-          >
-            <User className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">My Profile</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setWorkspaceTab("profile")}
+              className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-[12.5px] font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                workspaceTab === "profile"
+                  ? "bg-[#0A192F] text-white shadow-xs"
+                  : "text-[#475569] hover:text-[#0A192F] hover:bg-[#F8FAFC]"
+              }`}
+            >
+              <User className="w-4 h-4 shrink-0" />
+              <span>My Artisan Profile</span>
+            </button>
+          </div>
+
+          <span className="text-[12px] text-[#64748B] font-medium hidden sm:inline">
+            Clients find you from your Public Profile and send Buyer Requests here.
+          </span>
         </div>
 
         {/* =========================================================================
@@ -847,95 +889,95 @@ export default function ArtisanDashboard({ onNavigate }: ArtisanDashboardProps) 
             })}
           </div>
 
-          {/* Buyer Request Cards */}
-          <div className="flex flex-col gap-2.5 mt-2">
+          {/* Buyer Request Cards (2-column responsive web grid) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 mt-3">
             {isLoadingJobs ? (
-              <div className="py-8 text-center flex flex-col items-center justify-center gap-2">
-                <div className="w-6 h-6 border-2 border-[#EA580C] border-t-transparent rounded-full animate-spin" />
-                <span className="text-[11px] font-semibold text-[#64748B]">Fetching live Buyer Requests in Akure...</span>
+              <div className="lg:col-span-2 py-12 text-center flex flex-col items-center justify-center gap-2 bg-white rounded-2xl border border-[#E2E8F0]">
+                <div className="w-7 h-7 border-2 border-[#EA580C] border-t-transparent rounded-full animate-spin" />
+                <span className="text-[12.5px] font-semibold text-[#64748B]">Fetching live Buyer Requests in Akure...</span>
               </div>
             ) : filteredJobs.length > 0 ? (
               filteredJobs.map((job) => (
                 <div
                   key={job.id}
-                  className={`bg-white rounded-2xl p-3 border shadow-2xs flex flex-col gap-2 transition-all ${
+                  className={`bg-white rounded-2xl p-4 border shadow-2xs flex flex-col justify-between gap-3 transition-all ${
                     job.isDirectRequest
-                      ? "border-[#EA580C]/50 ring-1 ring-[#EA580C]/15"
-                      : "border-[#F0F2F5] hover:border-[#E2E8F0]"
+                      ? "border-[#EA580C]/60 ring-1 ring-[#EA580C]/20"
+                      : "border-[#E2E8F0] hover:border-[#0A192F]/30"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-1">
-                    <div className="flex-1 min-w-0 pr-1">
-                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                        {job.isDirectRequest && (
-                          <span className="inline-block text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-[#0A192F] text-white">
-                            ★ Direct Request for You
-                          </span>
-                        )}
-                        <span className={`inline-block text-[9px] font-extrabold px-2 py-0.5 rounded-md ${job.urgencyClass}`}>
-                          {job.urgency}
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {job.isDirectRequest && (
+                        <span className="inline-block text-[10.5px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#0A192F] text-white">
+                          ★ Direct Request for You
                         </span>
-                      </div>
-                      <h4 className="text-[13px] font-extrabold text-[#06203D] leading-tight truncate">
-                        {job.title}
-                      </h4>
-                      <p className="text-[10.5px] text-[#64748B] font-medium leading-snug mt-0.5 line-clamp-2">
-                        {job.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[10px] text-[#64748B] pt-1 border-t border-[#F8FAFC]">
-                    <div className="flex items-center gap-1.5">
-                      <MapPin className="w-3 h-3 text-[#EA580C] shrink-0" />
-                      <span className="truncate">{job.district}</span>
-                      <span>•</span>
-                      <span className="font-semibold text-[#0A192F]">{job.clientName}</span>
-                    </div>
-                    <span>{job.postedTime}</span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] rounded-xl px-2.5 py-2 mt-0.5">
-                    <div>
-                      <span className="text-[9px] text-[#64748B] block leading-none">Buyer Budget:</span>
-                      <span className="text-[12px] font-extrabold text-[#06203D] tabular-nums">
-                        ₦{job.budgetMin.toLocaleString()} – ₦{job.budgetMax.toLocaleString()}
+                      )}
+                      <span className={`inline-block text-[10.5px] font-extrabold px-2.5 py-0.5 rounded-full ${job.urgencyClass}`}>
+                        {job.urgency}
                       </span>
                     </div>
+                    <h4 className="text-[15px] font-extrabold text-[#0A192F] leading-snug">
+                      {job.title}
+                    </h4>
+                    <p className="text-[12.5px] text-[#475569] leading-relaxed line-clamp-2">
+                      {job.description}
+                    </p>
+                  </div>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleMessageBuyer(job)}
-                        className="bg-[#0A192F] hover:bg-[#132B4C] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
-                      >
-                        <MessageCircle className="w-3 h-3" />
-                        <span>Message Buyer</span>
-                      </button>
+                  <div className="space-y-2.5 pt-2 border-t border-[#F1F5F9]">
+                    <div className="flex items-center justify-between text-[12px] text-[#64748B]">
+                      <div className="flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
+                        <span className="truncate">{job.district}</span>
+                        <span>•</span>
+                        <span className="font-bold text-[#0A192F]">{job.clientName}</span>
+                      </div>
+                      <span>{job.postedTime}</span>
+                    </div>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setQuotePrice(String(job.budgetMin));
-                          setQuotingJob(job);
-                        }}
-                        className="bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
-                      >
-                        <span>Send Quote</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </button>
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] rounded-xl px-3 py-2.5">
+                      <div>
+                        <span className="text-[10px] text-[#64748B] block leading-none">Buyer Budget:</span>
+                        <span className="text-[14px] font-extrabold text-[#0A192F] tabular-nums">
+                          ₦{job.budgetMin.toLocaleString()} – ₦{job.budgetMax.toLocaleString()}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleMessageBuyer(job)}
+                          className="bg-[#0A192F] hover:bg-[#132B4C] text-white text-[12px] font-bold px-3 py-2 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>Message Buyer</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuotePrice(String(job.budgetMin));
+                            setQuotingJob(job);
+                          }}
+                          className="bg-[#EA580C] hover:bg-[#C2410C] text-white text-[12px] font-bold px-3.5 py-2 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Send Quote</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
               ))
             ) : (
-              <div className="text-center py-8 px-4 bg-white rounded-2xl border border-[#F0F2F5] shadow-2xs flex flex-col items-center">
-                <div className="w-10 h-10 rounded-full bg-[#F1F5F9] text-[#64748B] flex items-center justify-center mb-2">
+              <div className="lg:col-span-2 text-center py-10 px-4 bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs flex flex-col items-center">
+                <div className="w-11 h-11 rounded-full bg-[#F1F5F9] text-[#64748B] flex items-center justify-center mb-2">
                   <MapPin className="w-5 h-5 text-[#94A3B8]" />
                 </div>
-                <h4 className="text-[12.5px] font-bold text-[#06203D]">No Buyer Requests in this district yet</h4>
-                <p className="text-[10px] text-[#64748B] mt-0.5 max-w-[240px]">
-                  Make sure your trade category and services are filled in under My Profile so clients can request you.
+                <h4 className="text-[14px] font-bold text-[#0A192F]">No Buyer Requests in this district yet</h4>
+                <p className="text-[12px] text-[#64748B] mt-1 max-w-sm">
+                  Make sure your trade category and services are filled in under My Artisan Profile so clients can request your services.
                 </p>
               </div>
             )}
@@ -1145,21 +1187,22 @@ export default function ArtisanDashboard({ onNavigate }: ArtisanDashboardProps) 
         )}
 
         {/* =========================================================================
-            TAB 3: EDITABLE ARTISAN SERVICE PROFILE (Shown to searching clients)
+            TAB 3: EDITABLE ARTISAN SERVICE PROFILE + CLIENT SEARCH PREVIEW
             ========================================================================= */}
         {workspaceTab === "profile" && (
-          <form
-            onSubmit={handleSaveProfile}
-            className="mt-3 bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 space-y-4 shadow-2xs"
-          >
-            <div className="border-b border-[#F1F5F9] pb-3">
-              <h3 className="text-[15px] font-extrabold text-[#0A192F]">
-                Public Artisan Service Profile
-              </h3>
-              <p className="text-[11.5px] text-[#64748B] mt-0.5">
-                Fill in what you do (e.g., Split AC Repair, Gas Refilling, Wiring) so clients searching Akure find and request your services.
-              </p>
-            </div>
+          <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <form
+              onSubmit={handleSaveProfile}
+              className="lg:col-span-8 bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4 shadow-2xs"
+            >
+              <div className="border-b border-[#F1F5F9] pb-3">
+                <h3 className="text-[16px] font-extrabold text-[#0A192F]">
+                  Public Artisan Service Profile
+                </h3>
+                <p className="text-[12.5px] text-[#64748B] mt-0.5">
+                  Describe what you do (e.g., Split AC Servicing, Gas Refilling, Electrical Wiring) so clients searching Akure find and request your services.
+                </p>
+              </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
@@ -1279,17 +1322,73 @@ export default function ArtisanDashboard({ onNavigate }: ArtisanDashboardProps) 
               />
             </div>
 
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={isSavingProfile}
-                className="h-10 px-5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-[12.5px] font-bold flex items-center gap-2 cursor-pointer shadow-xs"
-              >
-                <Save className="w-4 h-4" />
-                <span>{isSavingProfile ? "Saving Profile..." : "Save Public Profile"}</span>
-              </button>
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isSavingProfile}
+                  className="h-10 px-5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-[13px] font-bold flex items-center gap-2 cursor-pointer shadow-xs"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{isSavingProfile ? "Saving Profile..." : "Save Public Profile"}</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Right: Live Client Search Card Preview */}
+            <div className="lg:col-span-4 space-y-3">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-2xs space-y-3">
+                <span className="inline-block text-[10.5px] font-bold uppercase tracking-wider text-[#EA580C] bg-[#FFF0E6] px-2.5 py-0.5 rounded-full">
+                  Client Search Preview
+                </span>
+                <div className="flex items-start gap-3">
+                  <div className="relative w-12 h-12 rounded-full overflow-hidden border border-[#E2E8F0] shrink-0">
+                    <Image
+                      src="/images/hero-artisan.jpg"
+                      alt="Preview"
+                      fill
+                      sizes="48px"
+                      className="object-cover object-top"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-[14.5px] font-extrabold text-[#0A192F] truncate">
+                      {profileForm.business_name || artisanName || "Your Business Name"}
+                    </h4>
+                    <p className="text-[12px] text-[#64748B] font-medium">
+                      {categoryOptions.find((c) => String(c.id) === profileForm.primary_category)?.name ||
+                        "Trade Category"}{" "}
+                      • {profileForm.years_of_experience || 1}+ yrs exp
+                    </p>
+                    <p className="text-[11.5px] text-[#16A34A] font-bold mt-0.5 tabular-nums">
+                      From ₦{Number(profileForm.starting_price || 0).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+                <p className="text-[12px] text-[#475569] leading-relaxed">
+                  {profileForm.bio || "Your bio will tell clients why to hire you."}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(profileForm.services_offered || "Split AC Servicing, Inspection")
+                    .split(/[\n,]+/)
+                    .map((tag) => tag.trim())
+                    .filter(Boolean)
+                    .slice(0, 5)
+                    .map((tag, i) => (
+                      <span
+                        key={i}
+                        className="bg-[#EEF4FE] text-[#2563EB] text-[11px] font-bold px-2.5 py-1 rounded-lg"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                </div>
+                <div className="text-[11.5px] text-[#64748B] pt-2 border-t border-[#F1F5F9] flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#EA580C]" />
+                  <span>{profileForm.working_hours || "Mon–Sat, 8:00 AM – 6:00 PM"}</span>
+                </div>
+              </div>
             </div>
-          </form>
+          </div>
         )}
       </div>
 
@@ -1376,11 +1475,11 @@ export default function ArtisanDashboard({ onNavigate }: ArtisanDashboardProps) 
       )}
 
       {/* =========================================================================
-          7. QUICK BID MODAL / SHEET
+          7. QUICK BID MODAL (Centered Responsive Web Modal)
           ========================================================================= */}
       {quotingJob && (
-        <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-end justify-center z-40 animate-fade-in">
-          <div className="w-full bg-white rounded-t-[28px] p-4 shadow-2xl border-t border-[#E5E7EB] flex flex-col gap-3">
+        <div className="fixed inset-0 bg-[#0A192F]/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fade-in">
+          <div className="w-full max-w-md bg-white rounded-2xl p-5 shadow-2xl border border-[#E2E8F0] flex flex-col gap-3.5">
             <div className="flex items-center justify-between border-b border-[#F0F2F5] pb-2">
               <div>
                 <span className="text-[9.5px] font-bold text-[#EA580C] uppercase tracking-wider">

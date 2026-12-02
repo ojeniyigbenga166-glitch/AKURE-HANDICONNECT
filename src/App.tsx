@@ -69,6 +69,9 @@ export default function App() {
   const [clientDashboardTab, setClientDashboardTab] = useState<
     "home" | "services" | "bookings" | "messages" | "profile"
   >("home");
+  const [artisanDashboardTab, setArtisanDashboardTab] = useState<
+    "requests" | "messages" | "profile"
+  >("requests");
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isArtisanMenuOpen, setIsArtisanMenuOpen] = useState(false);
@@ -123,6 +126,25 @@ export default function App() {
     if (activeUser && activeUser.role === "client" && protectedArtisanScreens.includes(screen)) {
       setCurrentScreen("client-dashboard");
       return;
+    }
+
+    if (activeUser && activeUser.role === "artisan") {
+      if (screen === "client-dashboard") {
+        setArtisanDashboardTab("requests");
+        setCurrentScreen("artisan-dashboard");
+        return;
+      }
+      if (screen === "messages") {
+        if (payload?.conversationId) setSelectedConversationId(String(payload.conversationId));
+        setArtisanDashboardTab("messages");
+        setCurrentScreen("artisan-dashboard");
+        return;
+      }
+      if (screen === "profile") {
+        setArtisanDashboardTab("profile");
+        setCurrentScreen("artisan-dashboard");
+        return;
+      }
     }
 
     if (payload?.category) {
@@ -629,7 +651,11 @@ export default function App() {
 
               {currentScreen === "artisan-dashboard" && (
                 <ArtisanDashboard
-                  onNavigate={(screen) => handleNavigate(screen as ScreenState)}
+                  initialTab={artisanDashboardTab}
+                  initialConversationId={selectedConversationId}
+                  onNavigate={(screen, payload) =>
+                    handleNavigate(screen as ScreenState, payload)
+                  }
                 />
               )}
 
@@ -679,33 +705,54 @@ export default function App() {
                   </p>
 
                   <div className="flex flex-wrap items-center gap-3 pt-2">
+                    {currentUser ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleNavigate(
+                            currentUser.role === "artisan" ? "artisan-dashboard" : "client-dashboard"
+                          )
+                        }
+                        className="px-6 py-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[14.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                      >
+                        <span>
+                          {currentUser.role === "artisan"
+                            ? "Open Artisan Dashboard"
+                            : "Open Client Dashboard"}
+                        </span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedRole("client");
+                            handleNavigate("signup-client");
+                          }}
+                          className="px-6 py-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[14.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                        >
+                          <span>Register as a Client</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedRole("artisan");
+                            handleNavigate("signup-artisan");
+                          }}
+                          className="px-6 py-3.5 rounded-lg bg-[#0A192F] hover:bg-[#1E2E48] text-white font-semibold text-[14.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                        >
+                          <span>Register as an Artisan</span>
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedRole("client");
-                        handleNavigate("signup-client");
-                      }}
-                      className="px-6 py-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-[14.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
-                    >
-                      <span>Register as a Client</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedRole("artisan");
-                        handleNavigate("signup-artisan");
-                      }}
-                      className="px-6 py-3.5 rounded-lg bg-[#0A192F] hover:bg-[#1E2E48] text-white font-semibold text-[14.5px] inline-flex items-center gap-2 cursor-pointer transition-colors"
-                    >
-                      <span>Register as an Artisan</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate("client-dashboard")}
+                      onClick={() => handleNavigate("services")}
                       className="px-3 py-3.5 text-[#0A192F] hover:text-[#EA580C] font-semibold text-[14px] inline-flex items-center gap-1 cursor-pointer transition-colors"
                     >
-                      <span>Browse marketplace</span>
+                      <span>Browse services</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -899,6 +946,32 @@ export default function App() {
                   <p className="text-[13.5px] text-[#64748B] mt-1">
                     Sign in to your Akure HandiConnect account.
                   </p>
+                </div>
+
+                {/* Role Selector for Google Auth */}
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F1F5F9]">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRole("client")}
+                    className={`py-2 rounded-lg text-[12.5px] font-bold transition-all cursor-pointer ${
+                      selectedRole === "client"
+                        ? "bg-white text-[#EA580C] shadow-xs"
+                        : "text-[#64748B] hover:text-[#0A192F]"
+                    }`}
+                  >
+                    Client Account
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRole("artisan")}
+                    className={`py-2 rounded-lg text-[12.5px] font-bold transition-all cursor-pointer ${
+                      selectedRole === "artisan"
+                        ? "bg-[#0A192F] text-white shadow-xs"
+                        : "text-[#64748B] hover:text-[#0A192F]"
+                    }`}
+                  >
+                    Artisan Pro Account
+                  </button>
                 </div>
 
                 <GoogleAuthButton
@@ -1398,13 +1471,15 @@ export default function App() {
               Quick Links
             </h4>
             <div className="grid grid-cols-2 gap-1.5 text-[13px] text-white/80">
-              <button
-                type="button"
-                onClick={() => handleNavigate("client-dashboard")}
-                className="text-left hover:text-white cursor-pointer"
-              >
-                Client Hub
-              </button>
+              {currentUser?.role !== "artisan" && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate("client-dashboard")}
+                  className="text-left hover:text-white cursor-pointer"
+                >
+                  Client Hub
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => handleNavigate("services")}
@@ -1419,13 +1494,15 @@ export default function App() {
               >
                 FUTA Declutter
               </button>
-              <button
-                type="button"
-                onClick={() => handleNavigate("artisan-dashboard")}
-                className="text-left hover:text-white cursor-pointer"
-              >
-                Artisan Pro
-              </button>
+              {currentUser?.role !== "client" && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate("artisan-dashboard")}
+                  className="text-left hover:text-white cursor-pointer"
+                >
+                  Artisan Pro Hub
+                </button>
+              )}
             </div>
           </div>
 
