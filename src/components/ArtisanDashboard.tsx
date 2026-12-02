@@ -1094,16 +1094,8 @@ export default function ArtisanDashboard({
                     No Buyer Requests in this district yet
                   </h4>
                   <p className="text-[13px] text-[#64748B] max-w-md mx-auto">
-                    Complete your trade category and listed services under Service Profile so Akure clients can request you directly.
+                    New client requests matching your registered trade categories and district will appear here automatically.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate?.("artisan-profile")}
-                    className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-bold text-[#EA580C] hover:underline cursor-pointer"
-                  >
-                    <span>Manage My Profile</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
                 </div>
               )}
             </div>
