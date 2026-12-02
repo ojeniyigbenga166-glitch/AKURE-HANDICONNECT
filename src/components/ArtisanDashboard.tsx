@@ -94,16 +94,6 @@ export default function ArtisanDashboard({
       setWorkspaceTab(initialTab);
     }
   }, [initialTab]);
-
-  useEffect(() => {
-    if (initialConversationId && conversations.length > 0) {
-      const match = conversations.find((c) => c.id === String(initialConversationId));
-      if (match) {
-        setWorkspaceTab("messages");
-        handleOpenConversation(match);
-      }
-    }
-  }, [initialConversationId, conversations.length]);
   const [quotingJob, setQuotingJob] = useState<OpenJob | null>(null);
   const [quotePrice, setQuotePrice] = useState("");
   const [quoteEta, setQuoteEta] = useState("Within 45 mins");
@@ -238,6 +228,16 @@ export default function ArtisanDashboard({
       setMessages([]);
     }
   };
+
+  useEffect(() => {
+    if (initialConversationId && conversations.length > 0) {
+      const match = conversations.find((c) => c.id === String(initialConversationId));
+      if (match) {
+        setWorkspaceTab("messages");
+        handleOpenConversation(match);
+      }
+    }
+  }, [initialConversationId, conversations.length]);
 
   const handleMessageBuyer = async (job: OpenJob) => {
     if (!job.clientId) {

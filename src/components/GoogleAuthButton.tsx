@@ -3,6 +3,7 @@ import { api } from "@/lib/api";
 
 interface GoogleAuthButtonProps {
   role?: "client" | "artisan";
+  activate?: boolean;
   label?: string;
   onSuccess: () => void;
   onError: (msg: string) => void;
@@ -16,11 +17,16 @@ declare global {
 
 export default function GoogleAuthButton({
   role = "client",
+  activate = false,
   label = "Continue with Google",
   onSuccess,
   onError,
 }: GoogleAuthButtonProps) {
   const buttonRef = useRef<HTMLDivElement | null>(null);
+  const onSuccessRef = useRef(onSuccess);
+  const onErrorRef = useRef(onError);
+  onSuccessRef.current = onSuccess;
+  onErrorRef.current = onError;
   const clientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim();
 
   useEffect(() => {
@@ -30,27 +36,28 @@ export default function GoogleAuthButton({
       client_id: clientId,
       callback: async (response: { credential?: string }) => {
         if (!response?.credential) {
-          onError("Google sign-in did not return a valid credential.");
+          onErrorRef.current("Google sign-in did not return a valid credential.");
           return;
         }
-        const res = await api.auth.googleLogin(response.credential, role);
+        const res = await api.auth.googleLogin(response.credential, role, activate);
         if (res.error) {
-          onError(res.error);
+          onErrorRef.current(res.error);
           return;
         }
-        onSuccess();
+        onSuccessRef.current();
       },
     });
 
     buttonRef.current.innerHTML = "";
+    const containerWidth = Math.min(Math.max(buttonRef.current.offsetWidth || 320, 220), 400);
     window.google.accounts.id.renderButton(buttonRef.current, {
       theme: "outline",
       size: "large",
-      width: "100%",
+      width: containerWidth,
       text: "continue_with",
       shape: "rectangular",
     });
-  }, [clientId, role, onSuccess, onError]);
+  }, [clientId, role, activate]);
 
   if (clientId) {
     return (

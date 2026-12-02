@@ -354,7 +354,11 @@ export const api = {
       }
     },
 
-    googleLogin: async (idToken: string, role: "client" | "artisan" = "client") => {
+    googleLogin: async (
+      idToken: string,
+      role: "client" | "artisan" = "client",
+      activate: boolean = false
+    ) => {
       const res = await apiFetch<{
         access: string;
         refresh: string;
@@ -362,7 +366,7 @@ export const api = {
       }>("/auth/google/", {
         method: "POST",
         requiresAuth: false,
-        body: JSON.stringify({ id_token: idToken, role }),
+        body: JSON.stringify({ id_token: idToken, role, activate }),
       });
 
       if (res.data?.access) {
@@ -372,6 +376,37 @@ export const api = {
         }
       }
       return res;
+    },
+
+    verifyEmail: async (email: string, otp: string) => {
+      const res = await apiFetch<{
+        access: string;
+        refresh: string;
+        user: UserSession;
+        email_verified: boolean;
+      }>("/auth/verify-email/", {
+        method: "POST",
+        requiresAuth: false,
+        body: JSON.stringify({ email, otp }),
+      });
+      if (res.data?.access) {
+        tokenStorage.setTokens(res.data.access, res.data.refresh);
+        if (res.data.user) {
+          tokenStorage.setUser(res.data.user);
+        }
+      }
+      return res;
+    },
+
+    resendVerification: async (email: string) => {
+      return apiFetch<{ detail: string; cooldown_seconds?: number }>(
+        "/auth/resend-verification/",
+        {
+          method: "POST",
+          requiresAuth: false,
+          body: JSON.stringify({ email }),
+        }
+      );
     },
 
     getMe: async () => {

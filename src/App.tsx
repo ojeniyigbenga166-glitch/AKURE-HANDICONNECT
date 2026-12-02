@@ -93,6 +93,10 @@ export default function App() {
   });
   const [roleActionLoading, setRoleActionLoading] = useState(false);
   const [roleActionError, setRoleActionError] = useState<string | null>(null);
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null);
+  const [otpInput, setOtpInput] = useState("");
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [otpLoading, setOtpLoading] = useState(false);
 
   const [akureDistricts, setAkureDistricts] = useState<{ id: number; name: string; slug: string }[]>([]);
   const [akureCategories, setAkureCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
@@ -124,6 +128,29 @@ export default function App() {
         if (res.data) {
           tokenStorage.setUser(res.data);
           setCurrentUser(res.data);
+          const dbRoles = getUserRoles(res.data);
+          const dbActive = res.data.active_role || res.data.role;
+          setCurrentScreen((prev) => {
+            if (prev === "client-dashboard" && !dbRoles.includes("client") && dbRoles.includes("artisan")) {
+              return "artisan-dashboard";
+            }
+            if (
+              ["artisan-dashboard", "artisan-quotes", "artisan-wallet", "artisan-kyc"].includes(prev) &&
+              !dbRoles.includes("artisan") &&
+              dbRoles.includes("client")
+            ) {
+              return "client-dashboard";
+            }
+            if (prev === "welcome") {
+              if (dbRoles.includes("artisan") && (dbActive === "artisan" || !dbRoles.includes("client"))) {
+                return "artisan-dashboard";
+              }
+              if (dbRoles.includes("client")) {
+                return "client-dashboard";
+              }
+            }
+            return prev;
+          });
         }
       });
     }
@@ -359,6 +386,11 @@ export default function App() {
     const res = await api.auth.login(loginIdentifier.trim(), loginPassword.trim());
     setAuthLoading(false);
     if (res.error) {
+      if (res.status === 403 && loginIdentifier.includes("@")) {
+        setPendingVerifyEmail(loginIdentifier.trim());
+        setOtpInput("");
+        setOtpError(null);
+      }
       setAuthError(res.error);
     } else {
       routeAfterLogin(tokenStorage.getUser(), true);
@@ -392,11 +424,16 @@ export default function App() {
       localStorage.setItem(`akure_email_${clientForm.phone.trim()}`, email);
       const loginRes = await api.auth.login(email, clientForm.password);
       if (loginRes.error) {
+        if (loginRes.status === 403) {
+          setPendingVerifyEmail(email);
+          setOtpInput("");
+          setOtpError(null);
+          return;
+        }
         setAuthError(loginRes.error);
         return;
       }
-      setCurrentUser(tokenStorage.getUser());
-      handleNavigate("client-dashboard");
+      routeAfterLogin(tokenStorage.getUser(), false);
     }
   };
 
@@ -450,12 +487,33 @@ export default function App() {
       localStorage.setItem(`akure_email_${artisanForm.phone.trim()}`, email);
       const loginRes = await api.auth.login(email, artisanForm.password);
       if (loginRes.error) {
+        if (loginRes.status === 403) {
+          setPendingVerifyEmail(email);
+          setOtpInput("");
+          setOtpError(null);
+          return;
+        }
         setAuthError(loginRes.error);
         return;
       }
-      setCurrentUser(tokenStorage.getUser());
-      handleNavigate("artisan-dashboard");
+      routeAfterLogin(tokenStorage.getUser(), false);
     }
+  };
+
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingVerifyEmail || !otpInput.trim()) return;
+    setOtpLoading(true);
+    setOtpError(null);
+    const res = await api.auth.verifyEmail(pendingVerifyEmail, otpInput.trim());
+    setOtpLoading(false);
+    if (res.error || !res.data?.user) {
+      setOtpError(res.error || "Invalid verification code.");
+      return;
+    }
+    setPendingVerifyEmail(null);
+    setOtpInput("");
+    routeAfterLogin(res.data.user, false);
   };
 
   const handleSignOut = () => {
@@ -1373,6 +1431,7 @@ export default function App() {
 
                 <GoogleAuthButton
                   role="client"
+                  activate={true}
                   label="Sign up with Google"
                   onSuccess={handleGoogleSuccess}
                   onError={(msg) => setAuthError(msg)}
@@ -1509,6 +1568,7 @@ export default function App() {
 
                 <GoogleAuthButton
                   role="artisan"
+                  activate={true}
                   label="Sign up with Google"
                   onSuccess={handleGoogleSuccess}
                   onError={(msg) => setAuthError(msg)}
@@ -1928,6 +1988,73 @@ export default function App() {
                     : activateModalRole === "artisan"
                     ? "Activate Artisan Role"
                     : "Activate Client Role"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          6-DIGIT EMAIL OTP VERIFICATION MODAL (Standard Signup)
+          ===================================================================== */}
+      {pendingVerifyEmail && (
+        <div className="fixed inset-0 bg-[#0A192F]/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#E2E8F0] space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FFF7ED] text-[#EA580C] text-[10.5px] font-bold uppercase tracking-wider">
+                  Verify Email
+                </span>
+                <h3 className="text-[18px] font-extrabold text-[#0A192F] mt-1">
+                  Enter 6-Digit Verification Code
+                </h3>
+                <p className="text-[12.5px] text-[#64748B] mt-0.5">
+                  We sent a verification code to <strong>{pendingVerifyEmail}</strong>. Enter it below to unlock your dashboard.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingVerifyEmail(null)}
+                className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {otpError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[12px] font-semibold">
+                {otpError}
+              </div>
+            )}
+
+            <form onSubmit={handleVerifyEmailOtp} className="space-y-3">
+              <input
+                type="text"
+                maxLength={6}
+                value={otpInput}
+                onChange={(e) => setOtpInput(e.target.value)}
+                placeholder="Enter 6-digit OTP"
+                className="w-full h-11 px-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center text-[18px] font-extrabold tracking-[0.25em] outline-none focus:border-[#EA580C] tabular-nums"
+                required
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await api.auth.resendVerification(pendingVerifyEmail);
+                    setOtpError(res.error || res.data?.detail || "New code requested.");
+                  }}
+                  className="px-4 h-10 rounded-xl border border-[#E2E8F0] text-[#475569] text-[12.5px] font-bold hover:bg-gray-50 cursor-pointer"
+                >
+                  Resend Code
+                </button>
+                <button
+                  type="submit"
+                  disabled={otpLoading}
+                  className="flex-1 h-10 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-[13px] font-bold cursor-pointer shadow-xs"
+                >
+                  {otpLoading ? "Verifying..." : "Verify & Continue"}
                 </button>
               </div>
             </form>
