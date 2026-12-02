@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import {
   MapPin,
@@ -125,6 +125,11 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const activeConversationRef = useRef(activeConversation);
+  activeConversationRef.current = activeConversation;
+  const totalUnreadMessages = conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
 
   // Profile States
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -402,8 +407,153 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
       setConversations((prev) =>
         prev.map((c) => (c.id === conv.id ? { ...c, unread: 0, messages: mappedMsgs } : c))
       );
+      window.dispatchEvent(new CustomEvent("akure:refresh_unread"));
     }
   };
+
+  useEffect(() => {
+    if (!initialConversationId) return;
+    const match = conversations.find((item) => item.id === String(initialConversationId));
+    if (match && activeConversationRef.current?.id !== match.id) {
+      setActiveTab("messages");
+      handleOpenConversation(match);
+    }
+  }, [initialConversationId, conversations.length]);
+
+  useEffect(() => {
+    const refreshClientConversations = () => {
+      if (!tokenStorage.getAccessToken()) return;
+      api.messaging.getConversations("client").then((res) => {
+        if (res.data && Array.isArray(res.data)) {
+          setConversations((prev) =>
+            res.data!.map((c: any) => {
+              const existing = prev.find((p) => p.id === String(c.id));
+              return {
+                id: String(c.id),
+                proName: c.artisan_name || existing?.proName || "Akure Artisan",
+                trade: c.job_title ? `Re: ${c.job_title}` : existing?.trade || "Verified Pro",
+                area: "Akure, ONDO",
+                avatar: existing?.avatar || "/images/samuel-adekunle.jpg",
+                online: true,
+                unread:
+                  activeTabRef.current === "messages" &&
+                  activeConversationRef.current?.id === String(c.id)
+                    ? 0
+                    : Number(c.unread_count || 0),
+                phone: existing?.phone || "",
+                lastMessage: c.last_message || "Start a conversation",
+                lastTime: new Date(c.updated_at).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                }),
+                messages: existing?.messages || [],
+              };
+            })
+          );
+        }
+      });
+    };
+
+    const onRealtimeMessage = (e: Event) => {
+      const payload = (e as CustomEvent).detail;
+      const msg = payload?.message;
+      if (!msg) return;
+      const convoId = String(payload.conversation_id);
+      const meId = String(tokenStorage.getUser()?.id ?? "");
+      const isMine = String(msg.sender) === meId;
+      // Ignore artisan-side messages sent *to* the current user's artisan inbox when acting as artisan
+      if (!isMine && payload.recipient_role && payload.recipient_role !== "client") {
+        return;
+      }
+
+      const newMsg: MessageItem = {
+        id: String(msg.id),
+        sender: isMine ? "me" : "pro",
+        text: msg.text || "",
+        time: msg.created_at
+          ? new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : "Just now",
+        messageType: msg.message_type === "offer" ? "offer" : "text",
+        offerPrice: msg.offer_price !== null && msg.offer_price !== undefined ? Number(msg.offer_price) : null,
+        offerEta: msg.offer_eta || "",
+        offerStatus: msg.offer_status || "none",
+        offerJob: msg.offer_job ?? null,
+      };
+
+      const isCurrentlyOpen =
+        activeTabRef.current === "messages" && activeConversationRef.current?.id === convoId;
+
+      if (isCurrentlyOpen) {
+        setActiveConversation((prev) => {
+          if (!prev || prev.id !== convoId) return prev;
+          if (prev.messages.some((m) => m.id === newMsg.id)) return prev;
+          return { ...prev, unread: 0, messages: [...prev.messages, newMsg] };
+        });
+        if (!isMine) {
+          api.messaging.markRead(convoId).then(() => {
+            window.dispatchEvent(new CustomEvent("akure:refresh_unread"));
+          });
+        }
+      }
+
+      setConversations((prev) => {
+        const exists = prev.some((c) => c.id === convoId);
+        if (!exists) {
+          refreshClientConversations();
+          return prev;
+        }
+        return prev.map((c) => {
+          if (c.id !== convoId) return c;
+          const alreadyHas = c.messages.some((m) => m.id === newMsg.id);
+          return {
+            ...c,
+            lastMessage: newMsg.text,
+            lastTime: newMsg.time,
+            unread: isCurrentlyOpen || isMine ? 0 : (alreadyHas ? c.unread : c.unread + 1),
+            messages: alreadyHas ? c.messages : [...c.messages, newMsg],
+          };
+        });
+      });
+    };
+
+    const onMessagesRead = (e: Event) => {
+      const payload = (e as CustomEvent).detail;
+      const convoId = String(payload?.conversation_id ?? "");
+      const readerId = String(payload?.reader_id ?? "");
+      const meId = String(tokenStorage.getUser()?.id ?? "");
+      if (readerId === meId && convoId) {
+        setConversations((prev) =>
+          prev.map((c) => (c.id === convoId ? { ...c, unread: 0 } : c))
+        );
+      }
+    };
+
+    const onOfferUpdated = (e: Event) => {
+      const payload = (e as CustomEvent).detail;
+      const msg = payload?.message;
+      if (!msg) return;
+      const convoId = String(payload.conversation_id);
+      setActiveConversation((prev) =>
+        prev && prev.id === convoId
+          ? {
+              ...prev,
+              messages: prev.messages.map((m) =>
+                m.id === String(msg.id) ? { ...m, offerStatus: msg.offer_status } : m
+              ),
+            }
+          : prev
+      );
+    };
+
+    window.addEventListener("akure:realtime_message", onRealtimeMessage);
+    window.addEventListener("akure:messages_read", onMessagesRead);
+    window.addEventListener("akure:offer_updated", onOfferUpdated);
+    return () => {
+      window.removeEventListener("akure:realtime_message", onRealtimeMessage);
+      window.removeEventListener("akure:messages_read", onMessagesRead);
+      window.removeEventListener("akure:offer_updated", onOfferUpdated);
+    };
+  }, []);
 
   const handleRespondOffer = async (messageId: string, action: "accept" | "decline") => {
     const res =
@@ -520,31 +670,43 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
     const text = newMessageText.trim();
     setNewMessageText("");
 
+    let createdMsg: any = null;
     if (tokenStorage.getAccessToken()) {
       const res = await api.messaging.sendMessage(activeConversation.id, text);
       if (res.error) {
         showToast(res.error);
         return;
       }
+      createdMsg = res.data;
     }
 
-    const userMsg = {
-      id: `msg-${Date.now()}`,
-      sender: "me" as const,
-      text,
-      time: "Just now",
+    const userMsg: MessageItem = {
+      id: createdMsg?.id ? String(createdMsg.id) : `msg-${Date.now()}`,
+      sender: "me",
+      text: createdMsg?.text || text,
+      time: createdMsg?.created_at
+        ? new Date(createdMsg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        : new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
 
     const updatedConvs = conversations.map((c) =>
       c.id === activeConversation.id
-        ? { ...c, lastMessage: text, lastTime: "Just now", unread: 0, messages: [...c.messages, userMsg] }
+        ? {
+            ...c,
+            lastMessage: userMsg.text,
+            lastTime: userMsg.time,
+            unread: 0,
+            messages: c.messages.some((m) => m.id === userMsg.id) ? c.messages : [...c.messages, userMsg],
+          }
         : c
     );
 
     setConversations(updatedConvs);
-    setActiveConversation((prev) =>
-      prev ? { ...prev, messages: [...prev.messages, userMsg] } : null
-    );
+    setActiveConversation((prev) => {
+      if (!prev) return null;
+      if (prev.messages.some((m) => m.id === userMsg.id)) return prev;
+      return { ...prev, messages: [...prev.messages, userMsg] };
+    });
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -657,6 +819,11 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                 >
                   <Icon className="w-3.5 h-3.5" />
                   <span>{tab.label}</span>
+                  {tab.id === "messages" && totalUnreadMessages > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[10px] font-bold leading-none tabular-nums">
+                      {totalUnreadMessages}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -1717,7 +1884,14 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
             activeTab === "messages" ? "text-[#FF8617]" : "text-[#6B7280] hover:text-[#06203D]"
           }`}
         >
-          <MessageSquare className="w-4 h-4 stroke-[2]" />
+          <div className="relative">
+            <MessageSquare className="w-4 h-4 stroke-[2]" />
+            {totalUnreadMessages > 0 && (
+              <span className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-[#EA580C] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+                {totalUnreadMessages}
+              </span>
+            )}
+          </div>
           <span className={`text-[9.5px] ${activeTab === "messages" ? "font-bold" : "font-medium"}`}>
             Messages
           </span>

@@ -748,5 +748,32 @@ export const api = {
     declineOffer: async (messageId: string | number) => {
       return apiFetch(`/messages/offers/${messageId}/decline/`, { method: "POST" });
     },
+
+    markRead: async (conversationId: string | number) => {
+      return apiFetch<{ conversation_id: number; updated: number }>(`/messages/${conversationId}/read/`, {
+        method: "POST",
+      });
+    },
+
+    getUnreadSummary: async () => {
+      return apiFetch<{
+        total_unread: number;
+        client_unread: number;
+        artisan_unread: number;
+        latest_unread: {
+          id: number;
+          conversation_id: number;
+          sender_id: number;
+          sender_name: string;
+          text: string;
+          created_at: string;
+          recipient_role: "client" | "artisan";
+        } | null;
+      }>("/messages/unread-summary/");
+    },
   },
 };
+
+export function getMessageStreamUrl(token: string): string {
+  return `${API_BASE_URL}/messages/stream/?token=${encodeURIComponent(token)}`;
+}

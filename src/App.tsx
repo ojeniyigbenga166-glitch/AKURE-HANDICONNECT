@@ -24,6 +24,8 @@ import {
   LayoutDashboard,
   ChevronDown,
   LogOut,
+  Bell,
+  MessageSquare,
 } from "lucide-react";
 import ClientDashboard from "@/components/ClientDashboard";
 import ServicesPage from "@/components/ServicesPage";
@@ -35,6 +37,7 @@ import ArtisanKycPage from "@/components/ArtisanKycPage";
 import FutaDeclutterHub from "@/components/FutaDeclutterHub";
 import GoogleAuthButton from "@/components/GoogleAuthButton";
 import { api, getUserRoles, tokenStorage, UserSession } from "@/lib/api";
+import { useRealtimeMessages } from "@/hooks/useRealtimeMessages";
 
 type ScreenState =
   | "client-dashboard"
@@ -113,6 +116,40 @@ export default function App() {
       : hasArtisanRole
       ? "artisan"
       : "client";
+
+  const {
+    totalUnread,
+    clientUnread,
+    artisanUnread,
+    notification,
+    dismissNotification,
+    refreshUnreadSummary,
+  } = useRealtimeMessages(currentUser);
+
+  const handleOpenNotificationChat = async () => {
+    if (!notification) return;
+    const { conversationId, recipientRole } = notification;
+    dismissNotification();
+    setSelectedConversationId(conversationId);
+    if (recipientRole === "artisan" && hasArtisanRole) {
+      if (activeRole !== "artisan") {
+        await api.auth.switchRole("artisan").then((r) => {
+          if (r.data) setCurrentUser(r.data);
+        });
+      }
+      setArtisanDashboardTab("messages");
+      setCurrentScreen("artisan-dashboard");
+    } else if (hasClientRole) {
+      if (activeRole !== "client") {
+        await api.auth.switchRole("client").then((r) => {
+          if (r.data) setCurrentUser(r.data);
+        });
+      }
+      setClientDashboardTab("messages");
+      setCurrentScreen("client-dashboard");
+    }
+    refreshUnreadSummary();
+  };
 
   useEffect(() => {
     const syncAuth = () => setCurrentUser(tokenStorage.getUser());
@@ -589,13 +626,18 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleSwitchDashboard("client")}
-                className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors cursor-pointer ${
+                className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
                   currentScreen === "client-dashboard"
                     ? "text-[#EA580C] font-bold"
                     : "text-[#475569] hover:text-[#0A192F] font-medium"
                 }`}
               >
-                Client Hub
+                <span>Client Hub</span>
+                {clientUnread > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[10px] font-bold leading-none tabular-nums">
+                    {clientUnread}
+                  </span>
+                )}
               </button>
             )}
 
@@ -629,13 +671,18 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setIsArtisanMenuOpen((v) => !v)}
-                  className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1 cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-lg text-[13.5px] transition-colors flex items-center gap-1.5 cursor-pointer ${
                     isArtisanScreen
                       ? "text-[#0A192F] font-bold bg-[#F1F5F9]"
                       : "text-[#475569] hover:text-[#0A192F] font-medium"
                   }`}
                 >
                   <span>Artisan Pro</span>
+                  {artisanUnread > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[10px] font-bold leading-none tabular-nums">
+                      {artisanUnread}
+                    </span>
+                  )}
                   <ChevronDown className="w-3.5 h-3.5 opacity-70" />
                 </button>
 
@@ -743,6 +790,20 @@ export default function App() {
                   </button>
                 )}
 
+                <button
+                  type="button"
+                  onClick={() => handleNavigate("messages")}
+                  title="Unread Messages"
+                  className="relative w-9 h-9 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#FFF7ED] text-[#0A192F] flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <Bell className="w-4 h-4" />
+                  {totalUnread > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EA580C] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                      {totalUnread}
+                    </span>
+                  )}
+                </button>
+
                 <span className="px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] font-bold text-[#0A192F]">
                   {currentUser.full_name || currentUser.first_name || currentUser.phone_number}
                 </span>
@@ -769,15 +830,32 @@ export default function App() {
             )}
           </div>
 
-          {/* Mobile Hamburger Button */}
-          <button
-            type="button"
-            onClick={() => setIsMobileMenuOpen((v) => !v)}
-            className="md:hidden p-2 rounded-xl text-[#0A192F] hover:bg-[#F8FAFC] cursor-pointer"
-            aria-label="Toggle Menu"
-          >
-            {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+          {/* Mobile Notification Bell + Hamburger Button */}
+          <div className="md:hidden flex items-center gap-1.5">
+            {currentUser && (
+              <button
+                type="button"
+                onClick={() => handleNavigate("messages")}
+                className="relative p-2 rounded-xl text-[#0A192F] hover:bg-[#F8FAFC] cursor-pointer"
+                aria-label="Unread Messages"
+              >
+                <Bell className="w-5 h-5" />
+                {totalUnread > 0 && (
+                  <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#EA580C] text-white text-[9.5px] font-bold flex items-center justify-center tabular-nums">
+                    {totalUnread}
+                  </span>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen((v) => !v)}
+              className="p-2 rounded-xl text-[#0A192F] hover:bg-[#F8FAFC] cursor-pointer"
+              aria-label="Toggle Menu"
+            >
+              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Dropdown Menu (Role-Gated + Switcher) */}
@@ -2058,6 +2136,58 @@ export default function App() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          REAL-TIME INCOMING MESSAGE NOTIFICATION TOAST (All Dashboards + Mobile)
+          ===================================================================== */}
+      {notification && (
+        <div className="fixed bottom-16 md:bottom-5 left-4 right-4 sm:left-auto sm:right-5 sm:w-96 bg-[#0A192F] text-white rounded-2xl p-4 shadow-2xl border border-white/15 z-50 flex flex-col gap-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-[#EA580C] text-white flex items-center justify-center shrink-0">
+                <MessageSquare className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[13px] font-bold text-white truncate">
+                  {notification.senderName}
+                </p>
+                <p className="text-[11px] text-white/65">
+                  {notification.recipientRole === "artisan" ? "Artisan Inbox" : "Client Messages"} · {notification.time}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={dismissNotification}
+              className="w-6 h-6 rounded-full hover:bg-white/10 flex items-center justify-center text-white/70 cursor-pointer shrink-0"
+              aria-label="Dismiss Notification"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <p className="text-[12.5px] text-white/90 line-clamp-2 leading-snug">
+            {notification.text}
+          </p>
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={dismissNotification}
+              className="px-3 py-1.5 rounded-lg text-[11.5px] font-semibold text-white/75 hover:text-white cursor-pointer"
+            >
+              Dismiss
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenNotificationChat}
+              className="px-3.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11.5px] font-bold cursor-pointer"
+            >
+              Open Chat
+            </button>
           </div>
         </div>
       )}

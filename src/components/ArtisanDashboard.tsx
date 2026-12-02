@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import {
   Check,
@@ -142,6 +142,10 @@ export default function ArtisanDashboard({
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [messageInput, setMessageInput] = useState("");
   const [isSendingMessage, setIsSendingMessage] = useState(false);
+  const workspaceTabRef = useRef(workspaceTab);
+  workspaceTabRef.current = workspaceTab;
+  const activeConversationRef = useRef(activeConversation);
+  activeConversationRef.current = activeConversation;
 
   // Custom Offer Composer Modal inside DM
   const [showOfferModal, setShowOfferModal] = useState(false);
@@ -218,6 +222,10 @@ export default function ArtisanDashboard({
             : "",
         }))
       );
+      setConversations((prev) =>
+        prev.map((c) => (c.id === conv.id ? { ...c, unreadCount: 0 } : c))
+      );
+      window.dispatchEvent(new CustomEvent("akure:refresh_unread"));
     } else {
       setMessages([]);
     }
@@ -226,12 +234,103 @@ export default function ArtisanDashboard({
   useEffect(() => {
     if (initialConversationId && conversations.length > 0) {
       const match = conversations.find((c) => c.id === String(initialConversationId));
-      if (match) {
+      if (match && activeConversationRef.current?.id !== match.id) {
         setWorkspaceTab("messages");
         handleOpenConversation(match);
       }
     }
   }, [initialConversationId, conversations.length]);
+
+  useEffect(() => {
+    const onRealtimeMessage = (e: Event) => {
+      const payload = (e as CustomEvent).detail;
+      const msg = payload?.message;
+      if (!msg) return;
+      const convoId = String(payload.conversation_id);
+      const meId = String(tokenStorage.getUser()?.id ?? "");
+      const isMine = String(msg.sender) === meId;
+
+      // Ignore client-only messages meant for the user's client inbox when not sent by artisan
+      if (!isMine && payload.recipient_role && payload.recipient_role !== "artisan") {
+        return;
+      }
+
+      const mapped: DMMessage = {
+        id: String(msg.id),
+        senderId: msg.sender,
+        senderName: msg.sender_name || "Buyer",
+        isMine,
+        text: msg.text || "",
+        messageType: msg.message_type === "offer" ? "offer" : "text",
+        offerPrice: msg.offer_price !== null && msg.offer_price !== undefined ? Number(msg.offer_price) : null,
+        offerEta: msg.offer_eta || "",
+        offerStatus: msg.offer_status || "none",
+        offerJob: msg.offer_job ?? null,
+        createdAt: msg.created_at
+          ? new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : "Just now",
+      };
+
+      const isCurrentlyOpen =
+        workspaceTabRef.current === "messages" && activeConversationRef.current?.id === convoId;
+
+      if (isCurrentlyOpen) {
+        setMessages((prev) => (prev.some((m) => m.id === mapped.id) ? prev : [...prev, mapped]));
+        if (!isMine) {
+          api.messaging.markRead(convoId).then(() => {
+            window.dispatchEvent(new CustomEvent("akure:refresh_unread"));
+          });
+        }
+      }
+
+      setConversations((prev) => {
+        const exists = prev.some((c) => c.id === convoId);
+        if (!exists) {
+          loadConversations();
+          return prev;
+        }
+        return prev.map((c) =>
+          c.id === convoId
+            ? {
+                ...c,
+                lastMessage: mapped.text,
+                unreadCount: isCurrentlyOpen || isMine ? 0 : c.unreadCount + 1,
+              }
+            : c
+        );
+      });
+    };
+
+    const onMessagesRead = (e: Event) => {
+      const payload = (e as CustomEvent).detail;
+      const convoId = String(payload?.conversation_id ?? "");
+      const readerId = String(payload?.reader_id ?? "");
+      const meId = String(tokenStorage.getUser()?.id ?? "");
+      if (readerId === meId && convoId) {
+        setConversations((prev) =>
+          prev.map((c) => (c.id === convoId ? { ...c, unreadCount: 0 } : c))
+        );
+      }
+    };
+
+    const onOfferUpdated = (e: Event) => {
+      const payload = (e as CustomEvent).detail;
+      const msg = payload?.message;
+      if (!msg) return;
+      setMessages((prev) =>
+        prev.map((m) => (m.id === String(msg.id) ? { ...m, offerStatus: msg.offer_status } : m))
+      );
+    };
+
+    window.addEventListener("akure:realtime_message", onRealtimeMessage);
+    window.addEventListener("akure:messages_read", onMessagesRead);
+    window.addEventListener("akure:offer_updated", onOfferUpdated);
+    return () => {
+      window.removeEventListener("akure:realtime_message", onRealtimeMessage);
+      window.removeEventListener("akure:messages_read", onMessagesRead);
+      window.removeEventListener("akure:offer_updated", onOfferUpdated);
+    };
+  }, []);
 
   const handleMessageBuyer = async (job: OpenJob) => {
     if (!job.clientId) {
@@ -257,7 +356,26 @@ export default function ArtisanDashboard({
     const res = await api.messaging.sendMessage(activeConversation.id, text);
     setIsSendingMessage(false);
     if (res.data) {
-      await handleOpenConversation(activeConversation);
+      const m = res.data;
+      const sentMsg: DMMessage = {
+        id: String(m.id),
+        senderId: m.sender,
+        senderName: m.sender_name || artisanName || "You",
+        isMine: true,
+        text: m.text || text,
+        messageType: "text",
+        offerPrice: null,
+        offerEta: "",
+        offerStatus: "none",
+        offerJob: null,
+        createdAt: m.created_at
+          ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : "Just now",
+      };
+      setMessages((prev) => (prev.some((x) => x.id === sentMsg.id) ? prev : [...prev, sentMsg]));
+      setConversations((prev) =>
+        prev.map((c) => (c.id === activeConversation.id ? { ...c, lastMessage: sentMsg.text } : c))
+      );
     } else {
       showToast(res.error || "Failed to send message.");
     }
@@ -274,11 +392,30 @@ export default function ArtisanDashboard({
     });
     setIsSendingOffer(false);
     if (res.data) {
+      const m = res.data;
+      const offerMsg: DMMessage = {
+        id: String(m.id),
+        senderId: m.sender,
+        senderName: m.sender_name || artisanName || "You",
+        isMine: true,
+        text: m.text || offerScope.trim(),
+        messageType: "offer",
+        offerPrice: Number(m.offer_price || offerPrice),
+        offerEta: m.offer_eta || offerEta,
+        offerStatus: m.offer_status || "pending",
+        offerJob: m.offer_job ?? offerJobId ?? null,
+        createdAt: m.created_at
+          ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : "Just now",
+      };
+      setMessages((prev) => (prev.some((x) => x.id === offerMsg.id) ? prev : [...prev, offerMsg]));
+      setConversations((prev) =>
+        prev.map((c) => (c.id === activeConversation.id ? { ...c, lastMessage: offerMsg.text } : c))
+      );
       setShowOfferModal(false);
       setOfferPrice("");
       setOfferScope("");
       showToast("Custom Offer sent in buyer DM!");
-      await handleOpenConversation(activeConversation);
     } else {
       showToast(res.error || "Failed to send custom offer.");
     }
@@ -628,11 +765,24 @@ export default function ArtisanDashboard({
               }`}
             >
               <span>Messages &amp; Custom Offers</span>
-              {conversations.length > 0 && (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#0A192F] tabular-nums">
-                  {conversations.length}
-                </span>
-              )}
+              {(() => {
+                const unreadTotal = conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+                if (unreadTotal > 0) {
+                  return (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#EA580C] text-white tabular-nums">
+                      {unreadTotal} new
+                    </span>
+                  );
+                }
+                if (conversations.length > 0) {
+                  return (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#0A192F] tabular-nums">
+                      {conversations.length}
+                    </span>
+                  );
+                }
+                return null;
+              })()}
             </button>
 
             <button
@@ -988,7 +1138,7 @@ export default function ArtisanDashboard({
                                 ₦{(msg.offerPrice || 0).toLocaleString()}
                               </span>
                               <span className="text-white/80 font-medium">
-                                ETA: {msg.offerEta || "As agreed"}
+                                ETA: {msg.offerEta || "As agreed"} · {msg.createdAt}
                               </span>
                             </div>
                           </div>
@@ -1465,7 +1615,14 @@ export default function ArtisanDashboard({
             workspaceTab === "messages" ? "text-[#EA580C]" : "text-[#64748B]"
           }`}
         >
-          <MessageCircle className="w-4 h-4" />
+          <div className="relative">
+            <MessageCircle className="w-4 h-4" />
+            {conversations.reduce((s, c) => s + (c.unreadCount || 0), 0) > 0 && (
+              <span className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-[#EA580C] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+                {conversations.reduce((s, c) => s + (c.unreadCount || 0), 0)}
+              </span>
+            )}
+          </div>
           <span className="text-[10.5px] font-semibold">Messages</span>
         </button>
 
