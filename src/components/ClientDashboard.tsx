@@ -123,6 +123,10 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [disputeTarget, setDisputeTarget] = useState<{ id: number; title: string } | null>(null);
+  const [disputeReason, setDisputeReason] = useState("Quality / Scope issue");
+  const [disputeDetails, setDisputeDetails] = useState("");
+  const [isSubmittingDispute, setIsSubmittingDispute] = useState(false);
 
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const activeTabRef = useRef(activeTab);
@@ -624,6 +628,35 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
     }
   };
 
+  const handleCancelJob = async (jobId: number) => {
+    const res = await api.jobs.cancelJob(jobId);
+    if (res.error) {
+      showToast(res.error);
+      return;
+    }
+    showToast("Booking request cancelled.");
+    fetchBookings();
+  };
+
+  const handleSubmitDispute = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!disputeTarget || !disputeDetails.trim()) return;
+    setIsSubmittingDispute(true);
+    const res = await api.jobs.openDispute(disputeTarget.id, {
+      reason: disputeReason,
+      details: disputeDetails.trim(),
+    });
+    setIsSubmittingDispute(false);
+    if (res.error) {
+      showToast(res.error);
+      return;
+    }
+    setDisputeTarget(null);
+    setDisputeDetails("");
+    showToast("Dispute opened. Our Akure operations team will review it.");
+    fetchBookings();
+  };
+
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reviewTarget) return;
@@ -914,6 +947,8 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                           ? "bg-[#EEF4FE] text-[#2563EB]"
                           : job.status === "in_progress" || job.status === "assigned"
                           ? "bg-[#E6F9F0] text-[#10B981]"
+                          : job.status === "disputed"
+                          ? "bg-red-50 text-red-600"
                           : job.status === "cancelled"
                           ? "bg-gray-100 text-[#64748B]"
                           : "bg-[#FFF0E6] text-[#EA580C]"
@@ -924,6 +959,8 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                           ? "In Progress"
                           : job.status === "assigned"
                           ? "Assigned"
+                          : job.status === "disputed"
+                          ? "Disputed"
                           : job.status === "cancelled"
                           ? "Cancelled"
                           : "Open for Bids"}
@@ -1006,6 +1043,25 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>Mark Completed &amp; Release Payment</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDisputeTarget({ id: job.id, title: job.title })}
+                          className="px-3 py-1.5 rounded-lg border border-red-200 hover:bg-red-50 text-red-600 text-[11px] font-bold cursor-pointer"
+                        >
+                          Report Issue
+                        </button>
+                      </div>
+                    )}
+
+                    {job.status === "open" && (
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handleCancelJob(job.id)}
+                          className="text-[11px] font-bold text-red-600 hover:underline cursor-pointer"
+                        >
+                          Cancel Request
                         </button>
                       </div>
                     )}
@@ -2200,6 +2256,69 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                 className="w-full h-11 bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-[13.5px] font-bold rounded-xl cursor-pointer"
               >
                 {isSubmittingReview ? "Submitting Review..." : "Submit Verified Review"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Report Issue / Open Dispute Modal */}
+      {disputeTarget && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-[17px] font-extrabold text-[#0A192F]">
+                  Report Booking Issue
+                </h3>
+                <p className="text-[12px] text-[#64748B] truncate max-w-[300px]">
+                  {disputeTarget.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDisputeTarget(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitDispute} className="space-y-3">
+              <div>
+                <label className="text-[11.5px] font-bold text-[#374151] block mb-1">
+                  Reason
+                </label>
+                <select
+                  value={disputeReason}
+                  onChange={(e) => setDisputeReason(e.target.value)}
+                  className="w-full h-10 px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[12.5px] text-[#0A192F] outline-none"
+                >
+                  <option value="Quality / Scope issue">Quality / Scope issue</option>
+                  <option value="No-show or severe delay">No-show or severe delay</option>
+                  <option value="Pricing disagreement">Pricing disagreement</option>
+                  <option value="Other issue">Other issue</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11.5px] font-bold text-[#374151] block mb-1">
+                  Details
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={disputeDetails}
+                  onChange={(e) => setDisputeDetails(e.target.value)}
+                  placeholder="Describe what happened so our Akure team can mediate..."
+                  className="w-full p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[12.5px] text-[#0A192F] outline-none focus:border-[#EA580C] resize-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSubmittingDispute}
+                className="w-full h-10 bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-[13px] font-bold rounded-xl cursor-pointer"
+              >
+                {isSubmittingDispute ? "Submitting Dispute..." : "Open Dispute"}
               </button>
             </form>
           </div>

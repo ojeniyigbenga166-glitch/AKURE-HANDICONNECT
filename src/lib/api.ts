@@ -598,6 +598,26 @@ export const api = {
         method: "POST",
       });
     },
+
+    cancelJob: async (jobId: string | number) => {
+      return apiFetch(`/jobs/${jobId}/cancel/`, {
+        method: "POST",
+      });
+    },
+
+    openDispute: async (
+      jobId: string | number,
+      data: { reason: string; details: string }
+    ) => {
+      return apiFetch(`/jobs/${jobId}/dispute/`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+    },
+
+    getDisputes: async () => {
+      return apiFetch<any[]>("/jobs/disputes/");
+    },
   },
 
   // ---------------------------------------------------------------------------

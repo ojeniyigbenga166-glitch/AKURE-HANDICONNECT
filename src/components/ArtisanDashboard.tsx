@@ -131,6 +131,10 @@ export default function ArtisanDashboard({
   });
   const [activeAssignedJob, setActiveAssignedJob] = useState<any | null>(null);
   const [isStartingJob, setIsStartingJob] = useState(false);
+  const [disputeJobTarget, setDisputeJobTarget] = useState<any | null>(null);
+  const [disputeReason, setDisputeReason] = useState("Scope changed");
+  const [disputeDetails, setDisputeDetails] = useState("");
+  const [isSubmittingDispute, setIsSubmittingDispute] = useState(false);
 
   const [districts, setDistricts] = useState([
     { id: "all", label: "All Akure" },
@@ -906,6 +910,13 @@ export default function ArtisanDashboard({
                     <MessageCircle className="w-3.5 h-3.5" />
                     <span>Message Client</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setDisputeJobTarget(activeAssignedJob)}
+                    className="h-9 px-3 rounded-lg border border-red-200 hover:bg-red-50 text-red-600 text-[12px] font-semibold cursor-pointer"
+                  >
+                    Report Issue
+                  </button>
                 </div>
               </div>
             )}
@@ -1615,6 +1626,76 @@ export default function ArtisanDashboard({
       {toastMessage && (
         <div className="fixed bottom-16 md:bottom-5 right-5 bg-[#0A192F] text-white py-2.5 px-4 rounded-xl text-[13px] font-medium shadow-lg z-50">
           {toastMessage}
+        </div>
+      )}
+
+      {/* Dispute Modal */}
+      {disputeJobTarget && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-[16px] font-extrabold text-[#0A192F]">Report Job Issue</h3>
+                <p className="text-[12px] text-[#64748B] truncate max-w-[300px]">
+                  {disputeJobTarget.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDisputeJobTarget(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!disputeDetails.trim()) return;
+                setIsSubmittingDispute(true);
+                const res = await api.jobs.openDispute(disputeJobTarget.id, {
+                  reason: disputeReason,
+                  details: disputeDetails.trim(),
+                });
+                setIsSubmittingDispute(false);
+                if (res.error) {
+                  showToast(res.error);
+                  return;
+                }
+                setDisputeJobTarget(null);
+                setDisputeDetails("");
+                setActiveAssignedJob(null);
+                showToast("Dispute submitted for admin review.");
+              }}
+              className="space-y-3"
+            >
+              <select
+                value={disputeReason}
+                onChange={(e) => setDisputeReason(e.target.value)}
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[12.5px] text-[#0A192F] outline-none"
+              >
+                <option value="Scope changed">Scope changed</option>
+                <option value="Client unreachable">Client unreachable</option>
+                <option value="Payment / pricing issue">Payment / pricing issue</option>
+                <option value="Other issue">Other issue</option>
+              </select>
+              <textarea
+                rows={3}
+                required
+                value={disputeDetails}
+                onChange={(e) => setDisputeDetails(e.target.value)}
+                placeholder="Explain the issue clearly..."
+                className="w-full p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[12.5px] text-[#0A192F] outline-none focus:border-[#EA580C] resize-none"
+              />
+              <button
+                type="submit"
+                disabled={isSubmittingDispute}
+                className="w-full h-10 bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-[13px] font-bold rounded-xl cursor-pointer"
+              >
+                {isSubmittingDispute ? "Submitting..." : "Open Dispute"}
+              </button>
+            </form>
+          </div>
         </div>
       )}
 

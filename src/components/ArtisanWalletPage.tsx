@@ -1,28 +1,20 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import Image from "next/image";
+import React, { useEffect, useState } from "react";
 import { api, tokenStorage } from "@/lib/api";
 import {
-  ArrowLeft,
   ArrowDownLeft,
+  ArrowLeft,
   ArrowUpRight,
+  Briefcase,
   Building2,
-  CheckCircle2,
   Clock,
-  CreditCard,
   Download,
   FileText,
-  Briefcase,
-  Wallet,
-  User,
   ShieldCheck,
-  TrendingUp,
+  User,
+  Wallet,
   X,
-  Send,
-  Plus,
-  ChevronRight,
-  Info,
 } from "lucide-react";
 
 interface ArtisanWalletPageProps {
@@ -38,7 +30,6 @@ interface Transaction {
   date: string;
   reference: string;
   status: "completed" | "pending" | "failed";
-  recipientOrClient: string;
 }
 
 export default function ArtisanWalletPage({
@@ -59,10 +50,6 @@ export default function ArtisanWalletPage({
   const [artisanName, setArtisanName] = useState(() => {
     const localUser = tokenStorage.getUser();
     return localUser ? `${localUser.first_name || ""} ${localUser.last_name || ""}`.trim() || localUser.phone_number : "";
-  });
-  const [avatarUrl, setAvatarUrl] = useState(() => {
-    const localUser = tokenStorage.getUser();
-    return localUser?.artisan_profile?.avatar_url || "/images/hero-artisan.jpg";
   });
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
@@ -98,7 +85,6 @@ export default function ArtisanWalletPage({
               : t.status === "pending"
               ? "pending"
               : "completed",
-          recipientOrClient: t.tx_type === "debit" ? "Bank Payout" : "Akure Client",
         }));
         setTransactions(mapped);
       }
@@ -111,9 +97,6 @@ export default function ArtisanWalletPage({
         if (res.data) {
           const name = `${res.data.first_name || ""} ${res.data.last_name || ""}`.trim() || res.data.phone_number;
           if (name) setArtisanName(name);
-          if (res.data.artisan_profile?.avatar_url) {
-            setAvatarUrl(res.data.artisan_profile.avatar_url);
-          }
         }
       });
     }
@@ -144,10 +127,10 @@ export default function ArtisanWalletPage({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `akure-handiconnect-wallet-statement.csv`;
+    link.download = "akure-handiconnect-wallet-statement.csv";
     link.click();
     URL.revokeObjectURL(url);
-    showToast("✓ Wallet statement downloaded (CSV).");
+    showToast("Wallet statement downloaded (CSV).");
   };
 
   const handleWithdraw = async (e: React.FormEvent) => {
@@ -162,7 +145,7 @@ export default function ArtisanWalletPage({
       return;
     }
     if (!bankName.trim() || !accountNumber.trim() || !accountName.trim()) {
-      showToast("Please enter your Nigerian bank name, account number, and account name.");
+      showToast("Please enter your bank name, account number, and account name.");
       return;
     }
     if (!tokenStorage.getAccessToken()) {
@@ -204,13 +187,12 @@ export default function ArtisanWalletPage({
             : createdTx.status === "failed"
             ? "failed"
             : "pending",
-        recipientOrClient: "Bank Payout",
       };
       setTransactions((prev) => [newTx, ...prev]);
     }
     setWithdrawAmount("");
     setIsWithdrawModalOpen(false);
-    showToast(`✓ ₦${amountNum.toLocaleString()} withdrawal requested!`);
+    showToast(`₦${amountNum.toLocaleString()} withdrawal requested.`);
   };
 
   const filteredTransactions = transactions.filter((tx) => {
@@ -219,288 +201,212 @@ export default function ArtisanWalletPage({
   });
 
   return (
-    <div className="flex-1 flex flex-col justify-between overflow-hidden bg-[#F7F8FC] select-none relative">
-      {/* Scrollable Container */}
-      <div className="flex-1 overflow-y-auto no-scrollbar px-4 pt-1.5 pb-20">
-        {/* =========================================================================
-            1. TOP APP BAR: Back Navigation, Title, Profile Avatar
-            ========================================================================= */}
-        <div className="flex items-center justify-between py-1 relative">
-          <button
-            type="button"
-            onClick={() => {
-              if (onBack) onBack();
-              else if (onNavigate) onNavigate("artisan-dashboard");
-            }}
-            className="w-8 h-8 rounded-full hover:bg-black/5 flex items-center justify-center text-[#06203D] transition-colors cursor-pointer"
-            aria-label="Back to Dashboard"
-          >
-            <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-          </button>
-
-          <div className="flex flex-col items-center">
-            <h1 className="text-[16px] font-extrabold text-[#06203D] tracking-tight">
-              Artisan Wallet
-            </h1>
-            <span className="text-[9.5px] font-semibold text-[#64748B]">
-              Earnings & Bank Payouts • Akure
-            </span>
+    <div className="flex-1 flex flex-col bg-[#F8FAFC] relative min-h-full">
+      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10 space-y-6">
+        {/* Header */}
+        <header className="flex items-center justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                if (onBack) onBack();
+                else onNavigate?.("artisan-dashboard");
+              }}
+              className="w-9 h-9 rounded-lg bg-white border border-[#E2E8F0] hover:bg-gray-50 flex items-center justify-center text-[#0A192F] cursor-pointer shrink-0"
+              aria-label="Back to Dashboard"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[#0A192F] tracking-tight">
+                Artisan Wallet
+              </h1>
+              <p className="text-[12.5px] text-[#64748B]">
+                Earnings, bank payout destination, and ledger history
+              </p>
+            </div>
           </div>
-
-          <div className="w-7 h-7 rounded-full overflow-hidden border border-black/10 relative shrink-0 shadow-2xs">
-            <Image
-              src={avatarUrl || "/images/hero-artisan.jpg"}
-              alt={artisanName || "Artisan Profile"}
-              fill
-              sizes="28px"
-              className="object-cover object-top"
-            />
-          </div>
-        </div>
+        </header>
 
         {walletError && (
-          <div className="mt-2 bg-red-50 border border-red-200 rounded-2xl p-2.5 flex items-center justify-between text-[11px] text-red-700 font-semibold">
+          <div className="bg-red-50 border border-red-200 rounded-xl p-3 flex items-center justify-between text-[12.5px] text-red-700 font-semibold">
             <span>{walletError}</span>
             <button
               type="button"
               onClick={loadWalletData}
-              className="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[10px] font-bold cursor-pointer"
+              className="px-3 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold cursor-pointer"
             >
               Retry
             </button>
           </div>
         )}
 
-        {/* =========================================================================
-            2. PRIMARY WALLET BALANCE CARD (Premium Dark Navy)
-            ========================================================================= */}
-        <div className="relative w-full rounded-[24px] bg-gradient-to-br from-[#0A192F] via-[#0E2442] to-[#071324] text-white p-4.5 mt-2.5 shadow-lg shadow-[#0A192F]/20 overflow-hidden border border-[#1E2E48]">
-          {/* Subtle Ambient Glow */}
-          <div className="absolute -top-12 -right-12 w-36 h-36 rounded-full bg-[#EA580C]/15 blur-2xl pointer-events-none" />
-
-          {/* Top row: Label & Security badge */}
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-white/70 uppercase tracking-wider">
-              Available Balance
-            </span>
-            <div className="inline-flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full text-[9px] font-semibold text-[#34D399]">
-              <ShieldCheck className="w-3 h-3 text-[#34D399]" />
-              <span>Secured Payouts</span>
-            </div>
-          </div>
-
-          {/* Balance Amount */}
-          <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="text-[28px] font-extrabold text-white tracking-tight leading-none">
-              ₦{balance.toLocaleString()}
-            </span>
-            <span className="text-[11px] font-semibold text-white/60">.00</span>
-          </div>
-
-          {/* Pending Escrow Info */}
-          <div className="flex items-center gap-1.5 mt-1.5 text-[10.5px] text-white/80">
-            <Clock className="w-3 h-3 text-[#FF8617]" />
-            <span>
-              Pending Escrow: <strong className="text-white">₦{pendingBalance.toLocaleString()}</strong> (Released upon job sign-off)
-            </span>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="grid grid-cols-2 gap-2 mt-4">
-            {/* Withdraw Button */}
-            <button
-              type="button"
-              onClick={() => setIsWithdrawModalOpen(true)}
-              className="bg-[#EA580C] hover:bg-[#C2410C] active:scale-95 text-white text-[12px] font-bold py-2 px-3 rounded-xl shadow-md shadow-[#EA580C]/30 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-            >
-              <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Withdraw to Bank</span>
-            </button>
-
-            {/* Payout Settings / Statement */}
-            <button
-              type="button"
-              onClick={handleDownloadStatement}
-              className="bg-white/10 hover:bg-white/15 active:scale-95 text-white text-[12px] font-bold py-2 px-3 rounded-xl border border-white/15 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Statement</span>
-            </button>
-          </div>
-        </div>
-
-        {/* =========================================================================
-            3. LINKED BANK ACCOUNT CARD
-            ========================================================================= */}
-        <div className="bg-white rounded-2xl p-3 border border-[#F0F2F5] shadow-2xs mt-3 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#EEF4FE] text-[#2563EB] flex items-center justify-center shrink-0">
-              <Building2 className="w-5 h-5 stroke-[2.2]" />
-            </div>
-            <div className="flex flex-col">
-              <div className="flex items-center gap-1">
-                <span className="text-[12.5px] font-extrabold text-[#06203D]">
-                  {bankName || "No Payout Bank Saved"}
-                </span>
-                {bankName && accountNumber && (
-                  <span className="text-[9px] bg-[#E6F9F0] text-[#10B981] font-extrabold px-1.5 py-0.2 rounded">
-                    Saved
-                  </span>
-                )}
-              </div>
-              <span className="text-[10px] text-[#64748B] font-medium mt-0.5">
-                {accountNumber
-                  ? `${accountNumber} — ${accountName || artisanName || "Account Holder"}`
-                  : "Set your bank details when requesting a withdrawal"}
+        {/* Top Summary Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Balance Card */}
+          <section className="lg:col-span-7 rounded-2xl bg-[#0A192F] text-white p-6 border border-[#1E2E48] flex flex-col justify-between gap-5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11.5px] font-bold uppercase tracking-wider text-white/65">
+                Available Balance
+              </span>
+              <span className="inline-flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#34D399]">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Ledger Protected
               </span>
             </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => setIsWithdrawModalOpen(true)}
-            className="text-[#64748B] hover:text-[#06203D] p-1 cursor-pointer"
-            aria-label="Edit Payout Bank"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+            <div>
+              <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums">
+                ₦{balance.toLocaleString()}
+              </div>
+              <p className="text-[12.5px] text-white/75 flex items-center gap-1.5 mt-2">
+                <Clock className="w-3.5 h-3.5 text-[#FF8617]" />
+                Pending Escrow: <strong className="text-white tabular-nums">₦{pendingBalance.toLocaleString()}</strong>
+              </p>
+            </div>
 
-        {/* =========================================================================
-            4. PERFORMANCE SUMMARY STRIP (Jobs, All-time, Platform Fee)
-            ========================================================================= */}
-        <div className="grid grid-cols-3 gap-2 mt-3">
-          <div className="bg-white rounded-2xl p-2.5 border border-[#F0F2F5] shadow-2xs flex flex-col items-center text-center">
-            <span className="text-[12px] font-extrabold text-[#06203D] leading-tight">
-              ₦{balance.toLocaleString()}
-            </span>
-            <span className="text-[8.5px] text-[#64748B] font-semibold mt-0.5">
-              Available
-            </span>
-          </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setIsWithdrawModalOpen(true)}
+                className="h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-[13px] font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowUpRight className="w-4 h-4" />
+                <span>Withdraw to Bank</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadStatement}
+                className="h-10 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Export Statement (CSV)</span>
+              </button>
+            </div>
+          </section>
 
-          <div className="bg-white rounded-2xl p-2.5 border border-[#F0F2F5] shadow-2xs flex flex-col items-center text-center">
-            <span className="text-[12px] font-extrabold text-[#10B981] leading-tight">
-              {transactions.filter((t) => t.category === "credit").length} Jobs
-            </span>
-            <span className="text-[8.5px] text-[#64748B] font-semibold mt-0.5">
-              Completed & Paid
-            </span>
-          </div>
-
-          <div className="bg-white rounded-2xl p-2.5 border border-[#F0F2F5] shadow-2xs flex flex-col items-center text-center">
-            <span className="text-[12px] font-extrabold text-[#EA580C] leading-tight">
-              ₦{pendingBalance.toLocaleString()}
-            </span>
-            <span className="text-[8.5px] text-[#64748B] font-semibold mt-0.5">
-              Pending Escrow
-            </span>
-          </div>
-        </div>
-
-        {/* =========================================================================
-            5. TRANSACTION HISTORY & FILTERS
-            ========================================================================= */}
-        <div className="mt-4">
-          <div className="flex items-center justify-between mb-2 px-0.5">
-            <h3 className="text-[13.5px] font-extrabold text-[#06203D] tracking-tight">
-              Recent Transactions
-            </h3>
-            <span className="text-[10px] text-[#64748B] font-medium">
-              {filteredTransactions.length} Activity Records
-            </span>
-          </div>
-
-          {/* Filter Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-            <button
-              type="button"
-              onClick={() => setFilterType("all")}
-              className={`px-3 py-1 rounded-full text-[10.5px] font-bold shrink-0 transition-all cursor-pointer ${
-                filterType === "all"
-                  ? "bg-[#0A192F] text-white shadow-2xs"
-                  : "bg-white text-[#475569] border border-[#E2E8F0] hover:bg-gray-50 shadow-2xs"
-              }`}
-            >
-              All Records
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterType("credit")}
-              className={`px-3 py-1 rounded-full text-[10.5px] font-bold shrink-0 transition-all cursor-pointer ${
-                filterType === "credit"
-                  ? "bg-[#10B981] text-white shadow-2xs"
-                  : "bg-white text-[#475569] border border-[#E2E8F0] hover:bg-gray-50 shadow-2xs"
-              }`}
-            >
-              Job Payouts (+)
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterType("debit")}
-              className={`px-3 py-1 rounded-full text-[10.5px] font-bold shrink-0 transition-all cursor-pointer ${
-                filterType === "debit"
-                  ? "bg-[#EA580C] text-white shadow-2xs"
-                  : "bg-white text-[#475569] border border-[#E2E8F0] hover:bg-gray-50 shadow-2xs"
-              }`}
-            >
-              Withdrawals (-)
-            </button>
-          </div>
-
-          {/* Transaction Cards List */}
-          <div className="flex flex-col gap-2 mt-2">
-            {filteredTransactions.length > 0 ? (
-              filteredTransactions.map((tx) => (
-                <div
-                  key={tx.id}
-                  className="bg-white rounded-2xl p-3 border border-[#F0F2F5] shadow-2xs flex items-center justify-between hover:border-[#E2E8F0] transition-all"
+          {/* Bank Destination & Quick Counts */}
+          <section className="lg:col-span-5 flex flex-col justify-between gap-4">
+            <div className="bg-white rounded-2xl p-5 border border-[#E2E8F0] space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Payout Bank Account
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsWithdrawModalOpen(true)}
+                  className="text-[12px] font-bold text-[#EA580C] hover:underline cursor-pointer"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0 pr-1">
+                  {bankName ? "Edit" : "Add Bank"}
+                </button>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#EEF4FE] text-[#2563EB] flex items-center justify-center shrink-0">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[14px] font-extrabold text-[#0A192F] truncate">
+                    {bankName || "No Payout Bank Saved"}
+                  </div>
+                  <div className="text-[12px] text-[#64748B] truncate">
+                    {accountNumber
+                      ? `${accountNumber} · ${accountName || artisanName}`
+                      : "Set your bank details when requesting a withdrawal"}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0]">
+                <span className="text-[11px] font-semibold text-[#64748B]">Credits Logged</span>
+                <div className="text-xl font-extrabold text-[#15803D] mt-1 tabular-nums">
+                  {transactions.filter((t) => t.category === "credit").length}
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0]">
+                <span className="text-[11px] font-semibold text-[#64748B]">Withdrawals</span>
+                <div className="text-xl font-extrabold text-[#0A192F] mt-1 tabular-nums">
+                  {transactions.filter((t) => t.category === "debit").length}
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Ledger Section */}
+        <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-[16px] font-extrabold text-[#0A192F]">
+              Transaction History
+            </h2>
+            <div className="flex items-center gap-1.5">
+              {(["all", "credit", "debit"] as const).map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setFilterType(type)}
+                  className={`px-3 py-1 rounded-lg text-[12px] font-semibold capitalize cursor-pointer ${
+                    filterType === type
+                      ? "bg-[#0A192F] text-white"
+                      : "bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]"
+                  }`}
+                >
+                  {type === "all" ? "All" : type === "credit" ? "Credits" : "Withdrawals"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredTransactions.length === 0 ? (
+            <div className="py-10 text-center space-y-2">
+              <Wallet className="w-8 h-8 text-[#94A3B8] mx-auto" />
+              <p className="text-[13.5px] font-bold text-[#0A192F]">No transactions yet</p>
+              <p className="text-[12px] text-[#64748B]">
+                Completed jobs and withdrawal requests will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#F1F5F9]">
+              {filteredTransactions.map((tx) => (
+                <div key={tx.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
                         tx.category === "credit"
-                          ? "bg-[#E6F9F0] text-[#10B981]"
-                          : "bg-[#FEECEB] text-[#EA580C]"
+                          ? "bg-[#E6F9F0] text-[#15803D]"
+                          : "bg-[#FFF4E8] text-[#EA580C]"
                       }`}
                     >
                       {tx.category === "credit" ? (
-                        <ArrowDownLeft className="w-4 h-4 stroke-[2.5]" />
+                        <ArrowDownLeft className="w-4 h-4" />
                       ) : (
-                        <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
+                        <ArrowUpRight className="w-4 h-4" />
                       )}
                     </div>
-
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-[12.5px] font-extrabold text-[#06203D] truncate leading-tight">
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-bold text-[#0A192F] truncate">
                         {tx.title}
-                      </span>
-                      <span className="text-[9.5px] text-[#64748B] truncate mt-0.5">
-                        {tx.recipientOrClient}
-                      </span>
-                      <span className="text-[8.5px] text-[#94A3B8] leading-none mt-0.5">
-                        {tx.date} • {tx.reference}
-                      </span>
+                      </div>
+                      <div className="text-[11px] text-[#64748B]">
+                        {tx.date} · Ref: {tx.reference}
+                      </div>
                     </div>
                   </div>
-
                   <div className="text-right shrink-0">
-                    <span
-                      className={`text-[13px] font-extrabold block leading-tight ${
-                        tx.category === "credit"
-                          ? "text-[#10B981]"
-                          : "text-[#06203D]"
+                    <div
+                      className={`text-[14px] font-extrabold tabular-nums ${
+                        tx.category === "credit" ? "text-[#15803D]" : "text-[#0A192F]"
                       }`}
                     >
-                      {tx.category === "credit" ? "+" : "-"}₦
-                      {tx.amount.toLocaleString()}
-                    </span>
+                      {tx.category === "credit" ? "+" : "-"}₦{tx.amount.toLocaleString()}
+                    </div>
                     <span
-                      className={`text-[8.5px] font-bold block mt-0.5 capitalize ${
+                      className={`text-[11px] font-bold capitalize ${
                         tx.status === "completed"
-                          ? "text-[#10B981]"
+                          ? "text-[#15803D]"
                           : tx.status === "failed"
-                          ? "text-[#DC2626]"
+                          ? "text-red-600"
                           : "text-[#D97706]"
                       }`}
                     >
@@ -512,65 +418,52 @@ export default function ArtisanWalletPage({
                     </span>
                   </div>
                 </div>
-              ))
-            ) : (
-              <div className="bg-white rounded-2xl p-6 text-center border border-[#F0F2F5] shadow-2xs flex flex-col items-center">
-                <div className="w-10 h-10 rounded-full bg-[#EEF4FE] text-[#2563EB] flex items-center justify-center mb-2">
-                  <Wallet className="w-5 h-5" />
-                </div>
-                <h4 className="text-[12.5px] font-bold text-[#06203D]">No transactions yet</h4>
-                <p className="text-[10px] text-[#64748B] mt-0.5 max-w-[240px]">
-                  Completed jobs and bank transfer payouts will appear here.
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
 
-      {/* =========================================================================
-          6. INSTANT WITHDRAWAL MODAL / BOTTOM SHEET
-          ========================================================================= */}
+      {/* Withdraw Modal */}
       {isWithdrawModalOpen && (
-        <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-end justify-center z-40 animate-fade-in">
-          <div className="w-full bg-white rounded-t-[28px] p-4.5 shadow-2xl border-t border-[#E5E7EB] flex flex-col gap-3">
-            <div className="flex items-center justify-between border-b border-[#F0F2F5] pb-2">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+          <div className="w-full max-w-md bg-white rounded-t-2xl sm:rounded-2xl p-5 shadow-2xl border border-[#E2E8F0] space-y-4">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div>
-                <span className="text-[9.5px] font-bold text-[#EA580C] uppercase tracking-wider">
-                  Instant Bank Payout
+                <span className="text-[11px] font-bold text-[#EA580C] uppercase tracking-wider">
+                  Bank Payout
                 </span>
-                <h3 className="text-[14.5px] font-extrabold text-[#06203D]">
+                <h3 className="text-[16px] font-extrabold text-[#0A192F]">
                   Withdraw to Your Bank
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsWithdrawModalOpen(false)}
-                className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-[#64748B] hover:text-[#06203D] cursor-pointer"
+                className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-[#64748B] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleWithdraw} className="flex flex-col gap-2.5">
-              {/* Editable Bank Destination */}
-              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 space-y-2">
+            <form onSubmit={handleWithdraw} className="space-y-3">
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3 space-y-2.5">
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="text-[10px] font-bold text-[#374151] block mb-0.5">
+                    <label className="text-[11px] font-bold text-[#374151] block mb-1">
                       Bank Name
                     </label>
                     <input
                       type="text"
                       value={bankName}
                       onChange={(e) => setBankName(e.target.value)}
-                      placeholder="e.g. GTBank / Access"
-                      className="w-full h-8 px-2.5 bg-white border border-[#E2E8F0] rounded-lg text-[11px] font-semibold text-[#06203D] outline-none focus:border-[#EA580C]"
+                      placeholder="e.g. GTBank"
+                      className="w-full h-9 px-2.5 bg-white border border-[#E2E8F0] rounded-lg text-[12px] text-[#0A192F]"
                       required
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-[#374151] block mb-0.5">
+                    <label className="text-[11px] font-bold text-[#374151] block mb-1">
                       Account Number
                     </label>
                     <input
@@ -579,13 +472,13 @@ export default function ArtisanWalletPage({
                       onChange={(e) => setAccountNumber(e.target.value)}
                       placeholder="10-digit NUBAN"
                       maxLength={10}
-                      className="w-full h-8 px-2.5 bg-white border border-[#E2E8F0] rounded-lg text-[11px] font-semibold text-[#06203D] outline-none focus:border-[#EA580C]"
+                      className="w-full h-9 px-2.5 bg-white border border-[#E2E8F0] rounded-lg text-[12px] text-[#0A192F]"
                       required
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-[#374151] block mb-0.5">
+                  <label className="text-[11px] font-bold text-[#374151] block mb-1">
                     Account Name
                   </label>
                   <input
@@ -593,132 +486,79 @@ export default function ArtisanWalletPage({
                     value={accountName}
                     onChange={(e) => setAccountName(e.target.value)}
                     placeholder={artisanName || "Account holder name"}
-                    className="w-full h-8 px-2.5 bg-white border border-[#E2E8F0] rounded-lg text-[11px] font-semibold text-[#06203D] outline-none focus:border-[#EA580C]"
+                    className="w-full h-9 px-2.5 bg-white border border-[#E2E8F0] rounded-lg text-[12px] text-[#0A192F]"
                     required
                   />
                 </div>
               </div>
 
-              {/* Amount Input */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-bold text-[#374151]">
-                    Amount to Withdraw (₦ NGN)
-                  </label>
-                  <span className="text-[10px] text-[#64748B]">
-                    Max: ₦{balance.toLocaleString()}
-                  </span>
+                <div className="flex items-center justify-between text-[11.5px] mb-1">
+                  <label className="font-bold text-[#374151]">Amount (₦ NGN)</label>
+                  <span className="text-[#64748B]">Available: ₦{balance.toLocaleString()}</span>
                 </div>
-
-                <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-[14px] font-bold text-[#64748B]">
-                    ₦
-                  </span>
-                  <input
-                    type="number"
-                    value={withdrawAmount}
-                    onChange={(e) => setWithdrawAmount(e.target.value)}
-                    placeholder="e.g. 50000"
-                    className="w-full h-[42px] pl-7 pr-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[14px] font-extrabold text-[#06203D] outline-none focus:border-[#EA580C]"
-                    required
-                  />
-                </div>
-
-                {/* Preset Chips */}
-                <div className="flex items-center gap-1.5 mt-2">
-                  {[20000, 50000, 100000, balance].map((val, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setWithdrawAmount(String(val))}
-                      className="px-2 py-0.5 bg-gray-100 hover:bg-[#EEF4FE] hover:text-[#2563EB] rounded-md text-[10px] font-bold text-[#475569] transition-colors cursor-pointer"
-                    >
-                      {val === balance ? "All" : `₦${(val / 1000).toFixed(0)}k`}
-                    </button>
-                  ))}
-                </div>
+                <input
+                  type="number"
+                  value={withdrawAmount}
+                  onChange={(e) => setWithdrawAmount(e.target.value)}
+                  placeholder="e.g. 25000"
+                  className="w-full h-11 px-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[15px] font-bold text-[#0A192F]"
+                  required
+                />
               </div>
 
-              {/* Fee notice */}
-              <div className="flex items-center justify-between text-[10px] text-[#64748B] pt-1">
-                <span>Processing Fee:</span>
-                <span className="text-[#10B981] font-bold">₦0.00 (Free)</span>
-              </div>
-
-              {/* Submit Button */}
               <button
                 type="submit"
                 disabled={isWithdrawing}
-                className="w-full h-[44px] bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 active:scale-95 text-white text-[12.5px] font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1"
+                className="w-full h-10 bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-[13px] font-bold rounded-xl cursor-pointer"
               >
-                <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
-                <span>
-                  {isWithdrawing
-                    ? "Submitting Payout..."
-                    : `Confirm & Request ₦${Number(withdrawAmount || 0).toLocaleString()}`}
-                </span>
+                {isWithdrawing
+                  ? "Submitting..."
+                  : `Confirm & Request ₦${Number(withdrawAmount || 0).toLocaleString()}`}
               </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* Interactive Toast Notification */}
       {toastMessage && (
-        <div className="absolute top-3 left-4 right-4 bg-[#06203D] text-white py-2 px-3 rounded-xl text-[11px] font-semibold text-center shadow-lg z-50 animate-bounce">
+        <div className="fixed bottom-16 md:bottom-5 right-5 bg-[#0A192F] text-white py-2.5 px-4 rounded-xl text-[12.5px] font-medium shadow-lg z-50">
           {toastMessage}
         </div>
       )}
 
-      {/* =========================================================================
-          7. FIXED ARTISAN BOTTOM NAVIGATION BAR
-          ========================================================================= */}
-      <div className="w-full bg-white/95 backdrop-blur-md border-t border-[#E5E7EB] py-1.5 px-6 flex items-center justify-between shrink-0 z-20">
+      {/* Mobile Bottom Nav */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] py-2 px-5 flex items-center justify-between z-20">
         <button
           type="button"
-          onClick={() => {
-            if (onNavigate) onNavigate("artisan-dashboard");
-          }}
-          className="flex flex-col items-center gap-0.5 cursor-pointer transition-colors text-[#6B7280] hover:text-[#06203D]"
+          onClick={() => onNavigate?.("artisan-dashboard")}
+          className="flex flex-col items-center gap-0.5 text-[#64748B] cursor-pointer"
         >
-          <Briefcase className="w-4 h-4 stroke-[2]" />
-          <span className="text-[9.5px] font-medium">Jobs Feed</span>
+          <Briefcase className="w-4 h-4" />
+          <span className="text-[10.5px] font-semibold">Jobs Feed</span>
         </button>
-
         <button
           type="button"
-          onClick={() => {
-            if (onNavigate) onNavigate("artisan-quotes");
-          }}
-          className="flex flex-col items-center gap-0.5 cursor-pointer transition-colors text-[#6B7280] hover:text-[#06203D]"
+          onClick={() => onNavigate?.("artisan-quotes")}
+          className="flex flex-col items-center gap-0.5 text-[#64748B] cursor-pointer"
         >
-          <div className="relative">
-            <FileText className="w-4 h-4 stroke-[2]" />
-            <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C] absolute -top-0.5 -right-0.5" />
-          </div>
-          <span className="text-[9.5px] font-medium">My Quotes</span>
+          <FileText className="w-4 h-4" />
+          <span className="text-[10.5px] font-semibold">My Quotes</span>
         </button>
-
         <button
           type="button"
-          className="flex flex-col items-center gap-0.5 cursor-pointer transition-colors text-[#EA580C]"
+          className="flex flex-col items-center gap-0.5 text-[#EA580C] cursor-pointer"
         >
-          <Wallet className="w-4 h-4 stroke-[2.4] text-[#EA580C]" />
-          <span className="text-[9.5px] font-extrabold text-[#EA580C]">
-            Wallet
-          </span>
+          <Wallet className="w-4 h-4" />
+          <span className="text-[10.5px] font-bold">Wallet</span>
         </button>
-
         <button
           type="button"
-          onClick={() => {
-            if (onNavigate) onNavigate("artisan-kyc");
-            else showToast("Artisan KYC Profile: National ID Verified ✔");
-          }}
-          className="flex flex-col items-center gap-0.5 cursor-pointer transition-colors text-[#6B7280] hover:text-[#06203D]"
+          onClick={() => onNavigate?.("artisan-kyc")}
+          className="flex flex-col items-center gap-0.5 text-[#64748B] cursor-pointer"
         >
-          <User className="w-4 h-4 stroke-[2]" />
-          <span className="text-[9.5px] font-medium">KYC Profile</span>
+          <User className="w-4 h-4" />
+          <span className="text-[10.5px] font-semibold">KYC Profile</span>
         </button>
       </div>
     </div>

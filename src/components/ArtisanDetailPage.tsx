@@ -322,42 +322,32 @@ export default function ArtisanDetailPage({
   };
 
   return (
-    <div className="flex-1 flex flex-col justify-between overflow-hidden bg-[#F7F8FC] select-none">
-      {/* Scrollable Content Container (No Fixed Bottom Nav Bar) */}
-      <div className="flex-1 overflow-y-auto no-scrollbar px-4 pt-1.5 pb-6">
-        {/* =========================================================================
-            1. TOP APP BAR: Back Arrow, Centered "Artisan Detail", Right Avatar
-            ========================================================================= */}
-        <div className="flex items-center justify-between py-1 relative">
-          {/* Back Button */}
-          <button
-            type="button"
-            onClick={() => {
-              if (onBack) onBack();
-              else if (onNavigate) onNavigate("services");
-            }}
-            className="w-8 h-8 rounded-full hover:bg-black/5 flex items-center justify-center text-[#06203D] transition-colors cursor-pointer"
-            aria-label="Back"
-          >
-            <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-          </button>
-
-          {/* Centered Title */}
-          <h1 className="text-[16px] font-extrabold text-[#06203D] tracking-tight">
-            {activeCategory ? activeCategory.name : "Artisan Directory"}
-          </h1>
-
-          {/* Right Small Avatar */}
-          <div className="w-7 h-7 rounded-full overflow-hidden border border-black/10 relative shrink-0 shadow-2xs">
-            <Image
-              src="/images/hero-artisan.jpg"
-              alt="Profile"
-              fill
-              sizes="28px"
-              className="object-cover object-top"
-            />
+    <div className="flex-1 flex flex-col bg-[#F8FAFC] min-h-full">
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-4">
+        {/* Top App Bar */}
+        <header className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                if (onBack) onBack();
+                else if (onNavigate) onNavigate("services");
+              }}
+              className="w-9 h-9 rounded-lg bg-white border border-[#E2E8F0] hover:bg-gray-50 flex items-center justify-center text-[#0A192F] transition-colors cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[#0A192F] tracking-tight">
+                {activeCategory ? activeCategory.name : "Artisan Directory"}
+              </h1>
+              <p className="text-[12px] text-[#64748B]">
+                Compare verified local tradespeople and send a direct request or message
+              </p>
+            </div>
           </div>
-        </div>
+        </header>
 
         {/* Category Filter Active Pill */}
         {activeCategory && (
@@ -581,7 +571,7 @@ export default function ArtisanDetailPage({
         {/* =========================================================================
             6. SCROLLABLE ARTISAN CARDS LIST (3 Sample Artisans)
             ========================================================================= */}
-        <div className="flex flex-col gap-3 mt-1">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-2">
           {filteredArtisans.map((artisan, index) => (
             <div
               key={artisan.id || `detail-artisan-${index}`}
