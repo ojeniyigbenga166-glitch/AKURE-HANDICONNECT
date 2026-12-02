@@ -176,7 +176,7 @@ async function refreshAccessToken(): Promise<string | null> {
 export async function apiFetch<T = any>(
   endpoint: string,
   options: RequestOptions = {}
-): Promise<{ data: T | null; error: string | null; status: number }> {
+): Promise<{ data: T | null; error: string | null; errorData?: any; status: number }> {
   const { requiresAuth = true, headers: customHeaders = {}, ...restOptions } = options;
 
   // Build clean URL
@@ -258,7 +258,7 @@ export async function apiFetch<T = any>(
               .join(", ")
           : "An unexpected server error occurred.");
 
-      return { data: null, error: errorMessage, status };
+      return { data: null, error: errorMessage, errorData: json, status };
     }
 
     return { data: json as T, error: null, status };
@@ -282,12 +282,7 @@ export const api = {
   // ---------------------------------------------------------------------------
   auth: {
     login: async (identifier: string, password: string) => {
-      const trimmed = identifier.trim();
-      let email = trimmed;
-      if (!trimmed.includes("@")) {
-        const remembered = typeof window !== "undefined" ? localStorage.getItem(`akure_email_${trimmed}`) : null;
-        email = remembered || `${trimmed.replace(/[^0-9]/g, "")}@akurehandii.ng`;
-      }
+      const email = identifier.trim();
 
       const res = await apiFetch<{
         access: string;
@@ -320,6 +315,7 @@ export const api = {
       first_name: string;
       last_name: string;
       password: string;
+      default_area?: string;
     }) => {
       return apiFetch("/auth/register/client/", {
         method: "POST",
@@ -409,6 +405,29 @@ export const api = {
       );
     },
 
+    requestPasswordReset: async (emailOrPhone: string) => {
+      return apiFetch<{ detail: string; email?: string; cooldown_seconds?: number }>(
+        "/auth/password-reset/",
+        {
+          method: "POST",
+          requiresAuth: false,
+          body: JSON.stringify({ email: emailOrPhone.trim() }),
+        }
+      );
+    },
+
+    confirmPasswordReset: async (data: {
+      email: string;
+      otp: string;
+      new_password: string;
+    }) => {
+      return apiFetch<{ detail: string }>("/auth/password-reset/confirm/", {
+        method: "POST",
+        requiresAuth: false,
+        body: JSON.stringify(data),
+      });
+    },
+
     getMe: async () => {
       return apiFetch<UserSession>("/accounts/me/");
     },
@@ -457,6 +476,7 @@ export const api = {
           slug: string;
           description?: string;
           icon_name?: string;
+          active_artisans_count?: number;
         }[]
       >("/services/categories/", { requiresAuth: false });
     },
@@ -567,6 +587,12 @@ export const api = {
       });
     },
 
+    startJob: async (jobId: string | number) => {
+      return apiFetch(`/jobs/${jobId}/start/`, {
+        method: "POST",
+      });
+    },
+
     completeJob: async (jobId: string | number) => {
       return apiFetch(`/jobs/${jobId}/complete/`, {
         method: "POST",
@@ -625,6 +651,13 @@ export const api = {
   // Campus Declutter Marketplace (FUTA Axis)
   // ---------------------------------------------------------------------------
   declutter: {
+    getConfig: async () => {
+      return apiFetch<{
+        fees: { haulage: number; setup: number; protection: number };
+        safe_spots: string[];
+      }>("/declutter/config/", { requiresAuth: false });
+    },
+
     getItems: async (params?: { zone?: string; category?: string; urgentOnly?: boolean }) => {
       const query = new URLSearchParams();
       if (params?.zone) query.set("zone", params.zone);
@@ -645,6 +678,16 @@ export const api = {
       });
     },
 
+    deleteItem: async (itemId: string | number) => {
+      return apiFetch(`/declutter/items/${itemId}/`, {
+        method: "DELETE",
+      });
+    },
+
+    getOrders: async () => {
+      return apiFetch<any[]>("/declutter/orders/");
+    },
+
     createEscrowOrder: async (data: {
       item_id: string | number;
       addons?: { haulage?: boolean; setup?: boolean; protection?: boolean };
@@ -653,6 +696,19 @@ export const api = {
       return apiFetch("/declutter/orders/create-escrow/", {
         method: "POST",
         body: JSON.stringify(data),
+      });
+    },
+
+    releaseOrder: async (orderId: string | number, otp: string) => {
+      return apiFetch(`/declutter/orders/${orderId}/release/`, {
+        method: "POST",
+        body: JSON.stringify({ otp }),
+      });
+    },
+
+    cancelOrder: async (orderId: string | number) => {
+      return apiFetch(`/declutter/orders/${orderId}/cancel/`, {
+        method: "POST",
       });
     },
   },

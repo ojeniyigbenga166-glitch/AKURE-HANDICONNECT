@@ -5,16 +5,13 @@ import Image from "next/image";
 import {
   ArrowLeft,
   ShieldCheck,
-  Award,
   FileText,
-  Building2,
   UserCheck,
   Upload,
   Check,
   Briefcase,
   Wallet,
   User,
-  MapPin,
   Camera,
   X,
 } from "lucide-react";
@@ -25,34 +22,86 @@ interface ArtisanKycPageProps {
   onNavigate?: (screen: string) => void;
 }
 
+interface KycDocRecord {
+  id: number;
+  document_type: string;
+  nin_number: string;
+  file: string | null;
+  status: "pending" | "under_review" | "verified" | "rejected";
+  reviewer_notes: string;
+  created_at: string;
+}
+
+const DOC_TYPE_LABELS: Record<string, string> = {
+  nin: "National Identity Number (NIN)",
+  id_card: "Government ID Card",
+  selfie: "Live Selfie",
+  trade_cert: "Trade / Apprenticeship Certificate",
+};
+
 export default function ArtisanKycPage({
   onBack,
   onNavigate,
 }: ArtisanKycPageProps) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [uploadedDocName, setUploadedDocName] = useState("");
-  const [docType, setDocType] = useState("trade_cert");
+  const [ninInput, setNinInput] = useState("");
+  const [docType, setDocType] = useState("nin");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isLoadingStatus, setIsLoadingStatus] = useState(true);
+  const [kycData, setKycData] = useState<{
+    is_verified: boolean;
+    status: "pending" | "under_review" | "verified" | "rejected";
+    reviewer_notes: string;
+    documents: KycDocRecord[];
+  }>({
+    is_verified: false,
+    status: "pending",
+    reviewer_notes: "",
+    documents: [],
+  });
   const [artisanName, setArtisanName] = useState(() => {
     const user = tokenStorage.getUser();
     return user ? `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.phone_number : "";
   });
+  const [avatarUrl, setAvatarUrl] = useState(() => {
+    const user = tokenStorage.getUser();
+    return user?.artisan_profile?.avatar_url || "/images/hero-artisan.jpg";
+  });
+
+  const loadKycStatus = () => {
+    if (!tokenStorage.getAccessToken()) {
+      setIsLoadingStatus(false);
+      return;
+    }
+    setIsLoadingStatus(true);
+    api.kyc.getVerificationStatus().then((res) => {
+      setIsLoadingStatus(false);
+      if (res.data) {
+        setKycData({
+          is_verified: Boolean(res.data.is_verified),
+          status: res.data.status || "pending",
+          reviewer_notes: res.data.reviewer_notes || "",
+          documents: Array.isArray(res.data.documents) ? res.data.documents : [],
+        });
+      }
+    });
+  };
 
   useEffect(() => {
-    // Fetch fresh profile & KYC status from backend if authenticated
     if (tokenStorage.getAccessToken()) {
       api.auth.getMe().then((res) => {
         if (res.data) {
           const fullName = `${res.data.first_name || ""} ${res.data.last_name || ""}`.trim() || res.data.phone_number;
           if (fullName) setArtisanName(fullName);
-        }
-      });
-      api.kyc.getVerificationStatus().then((res) => {
-        if (res.data?.status && ["pending", "under_review", "verified", "rejected"].includes(res.data.status)) {
-          // Live status synced from backend
+          if (res.data.artisan_profile?.avatar_url) {
+            setAvatarUrl(res.data.artisan_profile.avatar_url);
+          }
         }
       });
     }
+    loadKycStatus();
   }, []);
 
   const showToast = (msg: string) => {
@@ -60,26 +109,46 @@ export default function ArtisanKycPage({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleSimulateUpload = async (e: React.FormEvent) => {
+  const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!uploadedDocName) {
-      showToast("Please enter a document title or select a file.");
+    if (!selectedFile && !ninInput.trim()) {
+      showToast("Please select a document file or enter your NIN / ID number.");
       return;
     }
-    if (tokenStorage.getAccessToken()) {
-      const formData = new FormData();
-      formData.append("document_type", "id_card");
-      formData.append("nin_number", uploadedDocName);
-      const res = await api.kyc.uploadDocument(formData);
-      if (res.error) {
-        showToast(res.error);
-        return;
-      }
+    if (!tokenStorage.getAccessToken()) {
+      showToast("Please sign in as an artisan to submit verification documents.");
+      return;
     }
+
+    setIsUploading(true);
+    const formData = new FormData();
+    formData.append("document_type", docType);
+    if (ninInput.trim()) {
+      formData.append("nin_number", ninInput.trim());
+    }
+    if (selectedFile) {
+      formData.append("file", selectedFile);
+    }
+
+    const res = await api.kyc.uploadDocument(formData);
+    setIsUploading(false);
+    if (res.error) {
+      showToast(res.error);
+      return;
+    }
+
     setIsUploadModalOpen(false);
-    showToast(`✓ Document "${uploadedDocName}" uploaded for Akure admin review!`);
-    setUploadedDocName("");
+    setNinInput("");
+    setSelectedFile(null);
+    loadKycStatus();
+    showToast("✓ Verification document uploaded and queued for review!");
   };
+
+  const hasDocType = (types: string[]) =>
+    kycData.documents.some((d) => types.includes(d.document_type) && d.status !== "rejected");
+  const ninSubmitted = hasDocType(["nin"]);
+  const idSubmitted = hasDocType(["id_card", "selfie"]);
+  const certSubmitted = hasDocType(["trade_cert"]);
 
   return (
     <div className="flex-1 flex flex-col justify-between overflow-hidden bg-[#F7F8FC] select-none relative">
@@ -112,7 +181,7 @@ export default function ArtisanKycPage({
 
           <div className="w-7 h-7 rounded-full overflow-hidden border border-black/10 relative shrink-0 shadow-2xs">
             <Image
-              src="/images/hero-artisan.jpg"
+              src={avatarUrl || "/images/hero-artisan.jpg"}
               alt={artisanName || "Artisan Profile"}
               fill
               sizes="28px"
@@ -122,7 +191,7 @@ export default function ArtisanKycPage({
         </div>
 
         {/* =========================================================================
-            2. TIERED TRUST BADGE CARD: Gold Verified Pro
+            2. LIVE TRUST BADGE CARD
             ========================================================================= */}
         <div className="relative w-full rounded-[24px] bg-gradient-to-br from-[#0A192F] via-[#10233D] to-[#060D1A] text-white p-4 mt-2.5 shadow-lg shadow-[#0A192F]/20 overflow-hidden border border-[#1E2E48]">
           <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-[#EA580C]/20 blur-2xl pointer-events-none" />
@@ -135,216 +204,202 @@ export default function ArtisanKycPage({
               <div className="flex flex-col">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[15px] font-extrabold text-white">
-                    Gold Verified Pro
+                    {kycData.is_verified
+                      ? "Verified Artisan Pro"
+                      : kycData.status === "under_review"
+                      ? "Verification Under Review"
+                      : kycData.status === "rejected"
+                      ? "Resubmission Required"
+                      : "Unverified Account"}
                   </span>
-                  <span className="w-2 h-2 rounded-full bg-[#10B981] ring-2 ring-white/20" />
+                  <span
+                    className={`w-2 h-2 rounded-full ring-2 ring-white/20 ${
+                      kycData.is_verified
+                        ? "bg-[#10B981]"
+                        : kycData.status === "rejected"
+                        ? "bg-[#EF4444]"
+                        : "bg-[#F59E0B]"
+                    }`}
+                  />
                 </div>
-                <span className="text-[10px] text-[#34D399] font-bold">
-                  Level 3 Complete • Fully Vetted in Akure
+                <span className="text-[10px] text-white/75 font-semibold">
+                  {kycData.is_verified
+                    ? `Identity vetted · ${artisanName || "Akure Pro"}`
+                    : kycData.status === "under_review"
+                    ? "Documents submitted · Awaiting Akure admin sign-off"
+                    : "Upload your NIN or Government ID to earn the Verified badge"}
                 </span>
               </div>
             </div>
 
-            <span className="bg-[#EA580C] text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full">
-              Top Tier
+            <span
+              className={`text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full uppercase ${
+                kycData.is_verified
+                  ? "bg-[#10B981]"
+                  : kycData.status === "rejected"
+                  ? "bg-[#DC2626]"
+                  : "bg-[#EA580C]"
+              }`}
+            >
+              {kycData.status.replace("_", " ")}
             </span>
           </div>
 
-          {/* Verification Progress Checklist */}
+          {kycData.reviewer_notes && (
+            <div className="mt-3 px-3 py-2 rounded-xl bg-white/10 text-[10.5px] text-white/90 border border-white/10">
+              <strong>Reviewer Notes:</strong> {kycData.reviewer_notes}
+            </div>
+          )}
+
+          {/* Live Checklist */}
           <div className="grid grid-cols-3 gap-1.5 mt-3 pt-3 border-t border-white/10 text-center">
             <div className="flex flex-col items-center">
-              <div className="w-5 h-5 rounded-full bg-[#10B981] flex items-center justify-center text-white mb-1 shadow-2xs">
-                <Check className="w-3 h-3 stroke-[3]" />
-              </div>
-              <span className="text-[9.5px] font-bold text-white">National ID</span>
-              <span className="text-[8px] text-white/60">NIMC Slip</span>
-            </div>
-
-            <div className="flex flex-col items-center">
-              <div className="w-5 h-5 rounded-full bg-[#10B981] flex items-center justify-center text-white mb-1 shadow-2xs">
-                <Check className="w-3 h-3 stroke-[3]" />
-              </div>
-              <span className="text-[9.5px] font-bold text-white">Trade License</span>
-              <span className="text-[8px] text-white/60">APPFA Member</span>
-            </div>
-
-            <div className="flex flex-col items-center">
-              <div className="w-5 h-5 rounded-full bg-[#10B981] flex items-center justify-center text-white mb-1 shadow-2xs">
-                <Check className="w-3 h-3 stroke-[3]" />
-              </div>
-              <span className="text-[9.5px] font-bold text-white">Guarantor</span>
-              <span className="text-[8px] text-white/60">Ward Leader</span>
-            </div>
-          </div>
-        </div>
-
-        {/* =========================================================================
-            3. GOVERNMENT IDENTITY DOCUMENT (NIN / Voter's Card)
-            ========================================================================= */}
-        <div className="mt-3.5">
-          <div className="flex items-center justify-between mb-1.5 px-0.5">
-            <h3 className="text-[13.5px] font-extrabold text-[#06203D] tracking-tight">
-              Government Identity (NIN)
-            </h3>
-            <span className="bg-[#E6F9F0] text-[#10B981] text-[9.5px] font-bold px-2 py-0.5 rounded-full">
-              NIMC Verified
-            </span>
-          </div>
-
-          <div className="bg-white rounded-2xl p-3 border border-[#F0F2F5] shadow-2xs flex flex-col gap-2">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-[#EEF4FE] text-[#2563EB] flex items-center justify-center shrink-0">
-                  <UserCheck className="w-5 h-5 stroke-[2.2]" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-[12.5px] font-bold text-[#06203D]">
-                    National Identity Management Commission
-                  </span>
-                  <span className="text-[11px] font-extrabold text-[#0A192F] tracking-wider mt-0.5">
-                    NIN: 7845 •••• •••• 912
-                  </span>
-                  <span className="text-[9.5px] text-[#64748B]">
-                    Full Name Match: {artisanName || "Verified Account"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-[#F8FAFC] text-[10px]">
-              <span className="text-[#64748B]">Verified Date: 12 Jan 2026</span>
-              <button
-                type="button"
-                onClick={() => showToast("NIN Slip verified directly via Nigerian Identity API")}
-                className="text-[#2563EB] font-bold hover:underline cursor-pointer"
+              <div
+                className={`w-5 h-5 rounded-full flex items-center justify-center text-white mb-1 shadow-2xs ${
+                  ninSubmitted ? "bg-[#10B981]" : "bg-white/20"
+                }`}
               >
-                View Verification Slip
-              </button>
+                <Check className="w-3 h-3 stroke-[3]" />
+              </div>
+              <span className="text-[9.5px] font-bold text-white">NIN Record</span>
+              <span className="text-[8px] text-white/60">
+                {ninSubmitted ? "Submitted" : "Needed"}
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <div
+                className={`w-5 h-5 rounded-full flex items-center justify-center text-white mb-1 shadow-2xs ${
+                  idSubmitted ? "bg-[#10B981]" : "bg-white/20"
+                }`}
+              >
+                <Check className="w-3 h-3 stroke-[3]" />
+              </div>
+              <span className="text-[9.5px] font-bold text-white">Photo / ID</span>
+              <span className="text-[8px] text-white/60">
+                {idSubmitted ? "Submitted" : "Needed"}
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <div
+                className={`w-5 h-5 rounded-full flex items-center justify-center text-white mb-1 shadow-2xs ${
+                  certSubmitted ? "bg-[#10B981]" : "bg-white/20"
+                }`}
+              >
+                <Check className="w-3 h-3 stroke-[3]" />
+              </div>
+              <span className="text-[9.5px] font-bold text-white">Trade Cert</span>
+              <span className="text-[8px] text-white/60">
+                {certSubmitted ? "Submitted" : "Optional"}
+              </span>
             </div>
           </div>
         </div>
 
         {/* =========================================================================
-            4. TRADE ASSOCIATION & APPRENTICESHIP CERTIFICATION
+            3. SUBMITTED KYC DOCUMENTS (LIVE FROM BACKEND)
             ========================================================================= */}
         <div className="mt-3.5">
           <div className="flex items-center justify-between mb-1.5 px-0.5">
             <h3 className="text-[13.5px] font-extrabold text-[#06203D] tracking-tight">
-              Trade Accreditation
-            </h3>
-            <span className="bg-[#E0ECFF] text-[#2563EB] text-[9.5px] font-bold px-2 py-0.5 rounded-full">
-              Akure Chapter
-            </span>
-          </div>
-
-          <div className="bg-white rounded-2xl p-3 border border-[#F0F2F5] shadow-2xs flex flex-col gap-2.5">
-            {/* Accreditation 1: Association */}
-            <div className="flex items-start gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#FFF0E6] text-[#EA580C] flex items-center justify-center shrink-0">
-                <Award className="w-5 h-5 stroke-[2.2]" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-[12.5px] font-bold text-[#06203D] truncate">
-                    Akure Plumbers & Pipe Fitters Union
-                  </h4>
-                  <span className="text-[9px] bg-[#E6F9F0] text-[#10B981] font-extrabold px-1.5 py-0.5 rounded">
-                    Active
-                  </span>
-                </div>
-                <p className="text-[10px] text-[#64748B] mt-0.5">
-                  Reg No: <span className="font-semibold text-[#06203D]">APPFA/AKR/2021/048</span>
-                </p>
-                <span className="text-[9px] text-[#64748B] block mt-0.5">
-                  Endorsed by Branch Chairman • Alagbaka Secretariat
-                </span>
-              </div>
-            </div>
-
-            {/* Accreditation 2: Technical Certificate */}
-            <div className="flex items-start gap-2.5 pt-2 border-t border-[#F8FAFC]">
-              <div className="w-9 h-9 rounded-xl bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center shrink-0">
-                <FileText className="w-5 h-5 stroke-[2.2]" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-[12.5px] font-bold text-[#06203D] truncate">
-                    NABTEB Modular Trade Certificate
-                  </h4>
-                  <span className="text-[9px] bg-[#E6F9F0] text-[#10B981] font-extrabold px-1.5 py-0.5 rounded">
-                    Approved
-                  </span>
-                </div>
-                <p className="text-[10px] text-[#64748B] mt-0.5">
-                  Plumbing, Pipe Laying & Industrial Hydraulics
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* =========================================================================
-            5. AKURE LOCAL GUARANTOR & WORKSHOP PROOF
-            ========================================================================= */}
-        <div className="mt-3.5">
-          <div className="flex items-center justify-between mb-1.5 px-0.5">
-            <h3 className="text-[13.5px] font-extrabold text-[#06203D] tracking-tight">
-              Community Guarantor & Base
+              Submitted Verification Documents
             </h3>
             <span className="text-[10px] text-[#64748B] font-semibold">
-              Field Vetted
+              {kycData.documents.length} {kycData.documents.length === 1 ? "file" : "files"}
             </span>
           </div>
 
-          <div className="bg-white rounded-2xl p-3 border border-[#F0F2F5] shadow-2xs flex flex-col gap-2">
-            <div className="flex items-start gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#E6F9F0] text-[#10B981] flex items-center justify-center shrink-0">
-                <Building2 className="w-4 h-4 stroke-[2.2]" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-bold text-[#06203D]">
-                    Chief O. Adegoroye
-                  </span>
-                  <span className="text-[9px] bg-[#E6F9F0] text-[#10B981] font-extrabold px-1.5 py-0.5 rounded">
-                    Signed
-                  </span>
+          {isLoadingStatus ? (
+            <div className="bg-white rounded-2xl p-6 text-center border border-[#F0F2F5] text-[11px] text-[#64748B]">
+              Loading verification records...
+            </div>
+          ) : kycData.documents.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              {kycData.documents.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="bg-white rounded-2xl p-3 border border-[#F0F2F5] shadow-2xs flex items-start justify-between gap-2.5"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-[#EEF4FE] text-[#2563EB] flex items-center justify-center shrink-0">
+                      <FileText className="w-4 h-4 stroke-[2.2]" />
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="text-[12px] font-bold text-[#06203D] truncate">
+                        {DOC_TYPE_LABELS[doc.document_type] || doc.document_type}
+                      </h4>
+                      {doc.nin_number && (
+                        <p className="text-[10px] font-semibold text-[#475569] mt-0.5">
+                          Ref / NIN: {doc.nin_number}
+                        </p>
+                      )}
+                      {doc.reviewer_notes && (
+                        <p className="text-[10px] text-[#DC2626] mt-0.5">
+                          Note: {doc.reviewer_notes}
+                        </p>
+                      )}
+                      <span className="text-[9px] text-[#94A3B8] block mt-0.5">
+                        Uploaded {new Date(doc.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span
+                      className={`text-[9px] font-extrabold px-2 py-0.5 rounded-full capitalize ${
+                        doc.status === "verified"
+                          ? "bg-[#E6F9F0] text-[#10B981]"
+                          : doc.status === "rejected"
+                          ? "bg-red-50 text-[#DC2626]"
+                          : "bg-[#FFF0E6] text-[#EA580C]"
+                      }`}
+                    >
+                      {doc.status.replace("_", " ")}
+                    </span>
+                    {doc.file && (
+                      <a
+                        href={doc.file}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[9.5px] font-bold text-[#2563EB] hover:underline"
+                      >
+                        View File
+                      </a>
+                    )}
+                  </div>
                 </div>
-                <p className="text-[9.5px] text-[#64748B] mt-0.5">
-                  Ward Community Leader • 14 Hospital Road, Alagbaka
-                </p>
-                <span className="text-[9px] text-[#64748B] block mt-0.5">
-                  Phone: 0803 765 4321 (SMS OTP Confirmed)
-                </span>
-              </div>
+              ))}
             </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-[#F8FAFC] text-[10px]">
-              <div className="flex items-center gap-1 text-[#64748B]">
-                <MapPin className="w-3 h-3 text-[#EA580C]" />
-                <span>Workshop: Shop 4, Stadium Road, Akure</span>
-              </div>
+          ) : (
+            <div className="bg-white rounded-2xl p-5 border border-[#F0F2F5] shadow-2xs text-center flex flex-col items-center">
+              <UserCheck className="w-7 h-7 text-[#94A3B8] mb-1.5" />
+              <p className="text-[12px] font-bold text-[#06203D]">
+                No KYC documents uploaded yet
+              </p>
+              <p className="text-[10px] text-[#64748B] mt-0.5 max-w-[260px]">
+                Submit your National ID (NIN), Government ID card, or trade certificate below for Akure team verification.
+              </p>
             </div>
-          </div>
+          )}
         </div>
 
         {/* =========================================================================
-            6. UPLOAD ADDITIONAL DOCUMENT CTA BUTTON
+            4. UPLOAD KYC DOCUMENT CTA BUTTON
             ========================================================================= */}
         <div className="mt-3.5">
           <button
             type="button"
             onClick={() => setIsUploadModalOpen(true)}
-            className="w-full h-[42px] bg-white border border-[#EA580C] hover:bg-[#FFF0E6] text-[#EA580C] text-[11.5px] font-bold rounded-2xl shadow-2xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="w-full h-[42px] bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11.5px] font-bold rounded-2xl shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>Upload Additional Certificate or License</span>
+            <span>Submit / Upload Verification Document</span>
           </button>
         </div>
       </div>
 
       {/* =========================================================================
-          7. DOCUMENT UPLOAD MODAL
+          5. DOCUMENT UPLOAD MODAL (REAL FILE INPUT + DOCUMENT TYPE)
           ========================================================================= */}
       {isUploadModalOpen && (
         <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-end justify-center z-40 animate-fade-in">
@@ -355,7 +410,7 @@ export default function ArtisanKycPage({
                   Document Submission
                 </span>
                 <h3 className="text-[14px] font-extrabold text-[#06203D]">
-                  Upload Accreditation Document
+                  Upload Verification Document
                 </h3>
               </div>
               <button
@@ -367,7 +422,7 @@ export default function ArtisanKycPage({
               </button>
             </div>
 
-            <form onSubmit={handleSimulateUpload} className="flex flex-col gap-2.5">
+            <form onSubmit={handleUploadSubmit} className="flex flex-col gap-2.5">
               <div>
                 <label className="text-[11px] font-bold text-[#374151] block mb-0.5">
                   Document Type
@@ -377,43 +432,53 @@ export default function ArtisanKycPage({
                   onChange={(e) => setDocType(e.target.value)}
                   className="w-full h-[40px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[12px] text-[#06203D] font-medium outline-none"
                 >
+                  <option value="nin">National Identity Number (NIN)</option>
+                  <option value="id_card">Government ID Card</option>
+                  <option value="selfie">Live Selfie</option>
                   <option value="trade_cert">Trade / Apprenticeship Certificate</option>
-                  <option value="voters_card">INEC Voter&apos;s Card</option>
-                  <option value="drivers_lic">Federal Driver&apos;s License</option>
-                  <option value="workshop_proof">Workshop Tenancy / Utility Bill</option>
                 </select>
               </div>
 
               <div>
                 <label className="text-[11px] font-bold text-[#374151] block mb-0.5">
-                  Document Title / Description
+                  NIN / Document Number (Optional)
                 </label>
                 <input
                   type="text"
-                  value={uploadedDocName}
-                  onChange={(e) => setUploadedDocName(e.target.value)}
-                  placeholder="e.g. Master Plumber Apprenticeship Certificate"
+                  value={ninInput}
+                  onChange={(e) => setNinInput(e.target.value)}
+                  placeholder="e.g. 12345678901 or Certificate Reg No"
                   className="w-full h-[40px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[12px] text-[#06203D] outline-none focus:border-[#EA580C]"
-                  required
                 />
               </div>
 
-              <div className="p-3 border-2 border-dashed border-[#CBD5E1] rounded-2xl flex flex-col items-center justify-center gap-1 bg-[#F8FAFC] text-center cursor-pointer hover:bg-gray-50">
+              <label className="p-3 border-2 border-dashed border-[#CBD5E1] rounded-2xl flex flex-col items-center justify-center gap-1 bg-[#F8FAFC] text-center cursor-pointer hover:bg-gray-50">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,application/pdf"
+                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                  className="hidden"
+                />
                 <Camera className="w-6 h-6 text-[#94A3B8]" />
                 <span className="text-[11px] font-bold text-[#06203D]">
-                  Tap to snap photo or select file
+                  {selectedFile
+                    ? `Selected: ${selectedFile.name}`
+                    : "Tap to select photo or PDF document"}
                 </span>
                 <span className="text-[9px] text-[#64748B]">
-                  JPEG, PNG, or PDF up to 10MB
+                  {selectedFile
+                    ? `${(selectedFile.size / 1024).toFixed(1)} KB`
+                    : "JPEG, PNG, or PDF up to 10MB"}
                 </span>
-              </div>
+              </label>
 
               <button
                 type="submit"
-                className="w-full h-[42px] bg-[#EA580C] hover:bg-[#C2410C] active:scale-95 text-white text-[12px] font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1"
+                disabled={isUploading}
+                className="w-full h-[42px] bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 active:scale-95 text-white text-[12px] font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1"
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>Submit for Akure Admin Review</span>
+                <span>{isUploading ? "Uploading..." : "Submit for Admin Review"}</span>
               </button>
             </form>
           </div>

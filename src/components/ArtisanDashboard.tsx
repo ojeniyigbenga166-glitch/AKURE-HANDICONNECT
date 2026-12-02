@@ -125,7 +125,12 @@ export default function ArtisanDashboard({
     const user = tokenStorage.getUser();
     return user?.artisan_profile?.is_verified ? "Gold Pro" : "Verified Pro";
   });
+  const [avatarUrl, setAvatarUrl] = useState(() => {
+    const user = tokenStorage.getUser();
+    return user?.artisan_profile?.avatar_url || "/images/hero-artisan.jpg";
+  });
   const [activeAssignedJob, setActiveAssignedJob] = useState<any | null>(null);
+  const [isStartingJob, setIsStartingJob] = useState(false);
 
   const [districts, setDistricts] = useState([
     { id: "all", label: "All Akure" },
@@ -175,7 +180,7 @@ export default function ArtisanDashboard({
         id: String(c.id),
         otherPartyId: c.client ?? c.other_party?.id ?? null,
         otherPartyName: c.client_name || c.other_party?.full_name || "Akure Client",
-        otherPartyPhone: c.other_party?.phone_number || "",
+        otherPartyPhone: c.client_phone || c.other_party?.phone_number || "",
         jobId: c.job ?? null,
         jobTitle: c.job_title || null,
         lastMessage:
@@ -465,6 +470,7 @@ export default function ArtisanDashboard({
             const dist = profile.district_name || "Akure";
             setArtisanTradeLocation(`${trade} • ${dist}, Akure`);
             if (profile.is_verified) setArtisanTier("Gold Pro");
+            if (profile.avatar_url) setAvatarUrl(profile.avatar_url);
             if (profile.is_available !== undefined) {
               setIsOnline(profile.is_available);
             }
@@ -534,7 +540,7 @@ export default function ArtisanDashboard({
               ? "bg-[#EEF4FE] text-[#2563EB]"
               : "bg-gray-100 text-[#475569]",
           postedTime: "Recently",
-          quotesReceived: Number(j.quote_count) || 0,
+          quotesReceived: Number(j.quote_count ?? j.quotes?.length ?? 0),
           maxQuotes: 4,
           clientName: j.client_name || "Akure Client",
           description: j.description || "Client requested service inspection and quote.",
@@ -614,7 +620,7 @@ export default function ArtisanDashboard({
           <div className="flex items-center gap-4">
             <div className="relative w-13 h-13 rounded-full overflow-hidden border border-[#E2E8F0] shrink-0 bg-white">
               <Image
-                src="/images/hero-artisan.jpg"
+                src={avatarUrl || "/images/hero-artisan.jpg"}
                 alt={artisanName || "Artisan Profile"}
                 fill
                 sizes="52px"
@@ -830,7 +836,9 @@ export default function ArtisanDashboard({
               <div className="bg-white border border-[#E2E8F0] border-l-4 border-l-[#16A34A] rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#15803D]">
-                    Ongoing Job Assigned to You
+                    {activeAssignedJob.status === "in_progress"
+                      ? "Work In Progress"
+                      : "Ongoing Job Assigned to You"}
                   </span>
                   <h3 className="text-[16px] font-extrabold text-[#0A192F]">
                     {activeAssignedJob.title}
@@ -848,6 +856,26 @@ export default function ArtisanDashboard({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {activeAssignedJob.status === "assigned" && (
+                    <button
+                      type="button"
+                      disabled={isStartingJob}
+                      onClick={async () => {
+                        setIsStartingJob(true);
+                        const res = await api.jobs.startJob(activeAssignedJob.id);
+                        setIsStartingJob(false);
+                        if (res.data) {
+                          setActiveAssignedJob(res.data);
+                          showToast("Job marked In Progress!");
+                        } else {
+                          showToast(res.error || "Could not start job.");
+                        }
+                      }}
+                      className="h-9 px-3 rounded-lg bg-[#16A34A] hover:bg-[#15803D] disabled:opacity-60 text-white text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>{isStartingJob ? "Updating..." : "Start Work"}</span>
+                    </button>
+                  )}
                   {activeAssignedJob.client_phone && (
                     <button
                       type="button"
@@ -1358,7 +1386,7 @@ export default function ArtisanDashboard({
                 <div className="flex items-start gap-3">
                   <div className="relative w-12 h-12 rounded-full overflow-hidden border border-[#E2E8F0] shrink-0">
                     <Image
-                      src="/images/hero-artisan.jpg"
+                      src={avatarUrl || "/images/hero-artisan.jpg"}
                       alt="Preview"
                       fill
                       sizes="48px"

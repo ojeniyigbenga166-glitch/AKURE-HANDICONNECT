@@ -112,7 +112,7 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
   }
 
   const [messagesSearch, setMessagesSearch] = useState("");
-  const [messagesFilter, setMessagesFilter] = useState<"all" | "unread" | "support">("all");
+  const [messagesFilter, setMessagesFilter] = useState<"all" | "unread">("all");
   const [activeConversation, setActiveConversation] = useState<ConversationItem | null>(null);
   const [newMessageText, setNewMessageText] = useState("");
   const [reviewTarget, setReviewTarget] = useState<{
@@ -232,12 +232,13 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
 
         const dynamicServices = res.data.slice(0, 6).map((cat) => {
           const visual = resolveServiceVisual(cat);
+          const count = Number(cat.active_artisans_count ?? 0);
           return {
             id: String(cat.id),
             rawId: cat.id,
             slug: cat.slug,
             name: cat.name,
-            activeCount: "Verified Pro",
+            activeCount: count > 0 ? `${count} ${count === 1 ? "Pro" : "Pros"} Available` : "Request Quote",
             iconBg: visual.iconBg,
             iconColor: visual.iconColor,
             icon: visual.icon,
@@ -253,11 +254,9 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
         const liveList = res.data.map((artisan: any, idx: number) => ({
           id: String(artisan.artisan_id || artisan.id || `artisan-${idx}`),
           name: artisan.full_name || artisan.business_name || "Verified Pro",
-          trade: artisan.category?.name || "Artisan Pro",
-          rating: 4.9,
-          reviewsCount: Number(artisan.reviews_count ?? 0),
-          rating: Number(artisan.rating ?? 4.8),
           trade: artisan.primary_category_name || artisan.category?.name || "Artisan Pro",
+          rating: Number(artisan.rating ?? 0),
+          reviewsCount: Number(artisan.reviews_count ?? 0),
           image: artisan.avatar_url || (idx % 2 === 0 ? "/images/hero-artisan.jpg" : "/images/samuel-adekunle.jpg"),
           area: artisan.district_name || artisan.district?.name || "Akure",
           verified: Boolean(artisan.is_verified),
@@ -294,7 +293,7 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
             avatar: "/images/samuel-adekunle.jpg",
             online: true,
             unread: Number(c.unread_count || 0),
-            phone: "",
+            phone: c.artisan_phone || "",
             lastMessage: c.last_message || "Start a conversation",
             lastTime: new Date(c.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
             messages: [],
@@ -595,7 +594,7 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
       avatar: "/images/samuel-adekunle.jpg",
       online: true,
       unread: 0,
-      phone: "",
+      phone: c.artisan_phone || "",
       lastMessage: c.last_message || "Start a conversation",
       lastTime: "Now",
       messages: [],
@@ -712,16 +711,21 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSavingProfile(true);
-    const parts = profileForm.fullName.trim().split(" ");
+    const parts = profileForm.fullName.trim().split(" ").filter(Boolean);
     const res = await api.artisans.updateProfile({
       first_name: parts[0] || "",
       last_name: parts.slice(1).join(" ") || "",
       phone_number: profileForm.phone.trim(),
+      default_area: profileForm.address.trim(),
     });
     setIsSavingProfile(false);
     if (res.error) {
       showToast(res.error);
       return;
+    }
+    if (res.data) {
+      tokenStorage.setUser(res.data);
+      setCurrentUser(res.data);
     }
     setIsEditingProfile(false);
     showToast("✓ Profile information updated successfully.");
@@ -736,12 +740,28 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
       c.lastMessage.toLowerCase().includes(q);
 
     const matchesFilter =
-      messagesFilter === "all" ||
-      (messagesFilter === "unread" && c.unread > 0) ||
-      (messagesFilter === "support" && c.id === "conv-3");
+      messagesFilter === "all" || (messagesFilter === "unread" && c.unread > 0);
 
     return matchesQuery && matchesFilter;
   });
+
+  const homeQuery = searchQuery.toLowerCase().trim();
+  const filteredPopularServices = homeQuery
+    ? popularServices.filter((s) => s.name.toLowerCase().includes(homeQuery))
+    : popularServices;
+  const filteredTopArtisans = homeQuery
+    ? topArtisans.filter(
+        (a) =>
+          a.name.toLowerCase().includes(homeQuery) ||
+          a.trade.toLowerCase().includes(homeQuery) ||
+          a.area.toLowerCase().includes(homeQuery)
+      )
+    : topArtisans;
+  const ratedArtisans = topArtisans.filter((a) => a.rating > 0);
+  const averageDirectoryRating =
+    ratedArtisans.length > 0
+      ? (ratedArtisans.reduce((sum, a) => sum + a.rating, 0) / ratedArtisans.length).toFixed(1)
+      : "—";
 
   return (
     <div className="flex-1 flex flex-col justify-between overflow-hidden bg-[#F7F8FC] select-none">
@@ -894,9 +914,19 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                           ? "bg-[#EEF4FE] text-[#2563EB]"
                           : job.status === "in_progress" || job.status === "assigned"
                           ? "bg-[#E6F9F0] text-[#10B981]"
+                          : job.status === "cancelled"
+                          ? "bg-gray-100 text-[#64748B]"
                           : "bg-[#FFF0E6] text-[#EA580C]"
                       }`}>
-                        {job.status === "in_progress" || job.status === "assigned" ? "Assigned" : "Open for Bids"}
+                        {job.status === "completed"
+                          ? "Completed"
+                          : job.status === "in_progress"
+                          ? "In Progress"
+                          : job.status === "assigned"
+                          ? "Assigned"
+                          : job.status === "cancelled"
+                          ? "Cancelled"
+                          : "Open for Bids"}
                       </span>
                     </div>
 
@@ -1057,7 +1087,11 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                     <button
                       type="button"
                       onClick={() => {
-                        const cleanPhone = (activeConversation.phone || "").replace(/^0/, "234");
+                        if (!activeConversation.phone) {
+                          showToast("Artisan phone number is not available on this thread.");
+                          return;
+                        }
+                        const cleanPhone = activeConversation.phone.replace(/\D/g, "").replace(/^0/, "234");
                         window.open(`https://wa.me/${cleanPhone}`, "_blank");
                       }}
                       className="w-8 h-8 rounded-xl bg-[#E6F9F0] hover:bg-[#D1F4E4] flex items-center justify-center text-[#16A34A] cursor-pointer"
@@ -1236,7 +1270,7 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
 
                 {/* Filter Pills */}
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                  {(["all", "unread", "support"] as const).map((filter) => (
+                  {(["all", "unread"] as const).map((filter) => (
                     <button
                       key={filter}
                       type="button"
@@ -1247,7 +1281,7 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                           : "bg-white text-[#475569] border border-[#E2E8F0] hover:bg-gray-50"
                       }`}
                     >
-                      {filter === "all" ? "All Chats" : filter === "unread" ? "Unread Only" : "Support"}
+                      {filter === "all" ? "All Chats" : "Unread Only"}
                     </button>
                   ))}
                 </div>
@@ -1367,15 +1401,15 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                 </div>
                 <div className="flex flex-col border-x border-white/10">
                   <span className="text-[14px] font-black text-white">
-                    {myBookings.filter((b) => b.status === "in_progress" || b.status === "assigned").length || 1}
+                    {myBookings.filter((b) => b.status === "in_progress" || b.status === "assigned").length}
                   </span>
                   <span className="text-[9px] text-gray-300 font-medium">Active Hires</span>
                 </div>
                 <div className="flex flex-col">
                   <span className="text-[14px] font-black text-[#10B981]">
-                    100%
+                    {myBookings.filter((b) => b.status === "completed").length}
                   </span>
-                  <span className="text-[9px] text-gray-300 font-medium">Trust Score</span>
+                  <span className="text-[9px] text-gray-300 font-medium">Completed</span>
                 </div>
               </div>
             </div>
@@ -1467,12 +1501,24 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                     <ShieldCheck className="w-4 h-4 stroke-[2.2]" />
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-[11.5px] font-bold text-[#06203D]">Akure Verification</span>
-                    <span className="text-[9.5px] text-[#64748B]">NIN and Phone verified</span>
+                    <span className="text-[11.5px] font-bold text-[#06203D]">Account Verification</span>
+                    <span className="text-[9.5px] text-[#64748B]">
+                      {currentUser?.email_verified
+                        ? currentUser?.is_verified
+                          ? "Email & Identity Verified"
+                          : "Email Verified"
+                        : "Email Verification Pending"}
+                    </span>
                   </div>
                 </div>
-                <span className="bg-[#E6F9F0] text-[#10B981] text-[9.5px] font-extrabold px-2 py-0.5 rounded-full">
-                  Active
+                <span
+                  className={`text-[9.5px] font-extrabold px-2 py-0.5 rounded-full ${
+                    currentUser?.email_verified
+                      ? "bg-[#E6F9F0] text-[#10B981]"
+                      : "bg-[#FFF0E6] text-[#EA580C]"
+                  }`}
+                >
+                  {currentUser?.email_verified ? "Verified" : "Pending"}
                 </span>
               </div>
 
@@ -1482,11 +1528,11 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
                     <Bell className="w-4 h-4 stroke-[2.2]" />
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-[11.5px] font-bold text-[#06203D]">Quote Notifications</span>
-                    <span className="text-[9.5px] text-[#64748B]">Instant SMS & WhatsApp alerts</span>
+                    <span className="text-[11.5px] font-bold text-[#06203D]">Real-Time Alerts</span>
+                    <span className="text-[9.5px] text-[#64748B]">Instant in-app chat &amp; quote alerts</span>
                   </div>
                 </div>
-                <span className="text-[#2563EB] text-[10px] font-extrabold">Enabled</span>
+                <span className="text-[#2563EB] text-[10px] font-extrabold">Live</span>
               </div>
             </div>
 
@@ -1556,6 +1602,16 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
               placeholder="Search plumber, electrician, generator mechanic, AC repair in Akure..."
               className="w-full bg-transparent text-[13.5px] text-[#0A192F] placeholder-[#94A3B8] outline-none font-medium"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="text-[#94A3B8] hover:text-[#0A192F] cursor-pointer"
+                aria-label="Clear Search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
           {/* Filter Icon Button */}
@@ -1674,35 +1730,48 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
 
           {/* 6 Category Cards Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {popularServices.map((service) => {
-              return (
-                <div
-                  key={service.id}
-                  onClick={() => {
-                    onNavigate?.("artisan-detail", {
-                      category: {
-                        id: service.rawId || service.id,
-                        slug: service.slug,
-                        name: service.name,
-                      },
-                    });
-                  }}
-                  className="bg-white rounded-xl p-4 flex flex-col items-start text-left border border-[#E2E8F0] hover:border-[#0A192F]/40 transition-colors cursor-pointer group"
-                >
+            {filteredPopularServices.length > 0 ? (
+              filteredPopularServices.map((service) => {
+                return (
                   <div
-                    className={`w-10 h-10 rounded-lg ${service.iconBg} flex items-center justify-center mb-3`}
+                    key={service.id}
+                    onClick={() => {
+                      onNavigate?.("artisan-detail", {
+                        category: {
+                          id: service.rawId || service.id,
+                          slug: service.slug,
+                          name: service.name,
+                        },
+                      });
+                    }}
+                    className="bg-white rounded-xl p-4 flex flex-col items-start text-left border border-[#E2E8F0] hover:border-[#0A192F]/40 transition-colors cursor-pointer group"
                   >
-                    {service.icon}
+                    <div
+                      className={`w-10 h-10 rounded-lg ${service.iconBg} flex items-center justify-center mb-3`}
+                    >
+                      {service.icon}
+                    </div>
+                    <h4 className="text-[13.5px] font-bold text-[#0A192F] leading-tight group-hover:text-[#EA580C] transition-colors">
+                      {service.name}
+                    </h4>
+                    <span className="text-[11.5px] text-[#64748B] mt-1 tabular-nums">
+                      {service.activeCount}
+                    </span>
                   </div>
-                  <h4 className="text-[13.5px] font-bold text-[#0A192F] leading-tight group-hover:text-[#EA580C] transition-colors">
-                    {service.name}
-                  </h4>
-                  <span className="text-[11.5px] text-[#64748B] mt-1 tabular-nums">
-                    {service.activeCount}
-                  </span>
-                </div>
-              );
-            })}
+                );
+              })
+            ) : (
+              <div className="col-span-full bg-white rounded-xl p-4 border border-[#E2E8F0] text-center text-[13px] text-[#64748B]">
+                No service categories match &ldquo;{searchQuery}&rdquo;.{" "}
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="text-[#EA580C] font-bold hover:underline cursor-pointer"
+                >
+                  Clear search
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1712,28 +1781,28 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
         <div className="border-y border-[#E2E8F0] py-5 px-2 grid grid-cols-3 gap-4 text-center mt-8">
           <div className="flex flex-col items-center">
             <span className="text-[20px] sm:text-[24px] font-extrabold text-[#0A192F] leading-tight tabular-nums">
-              180+
+              {topArtisans.length}
             </span>
             <span className="text-[12px] text-[#64748B] font-medium mt-0.5">
-              Vetted Pros
+              Registered Artisans
             </span>
           </div>
 
           <div className="flex flex-col items-center border-x border-[#E2E8F0]">
             <span className="text-[20px] sm:text-[24px] font-extrabold text-[#EA580C] leading-tight tabular-nums">
-              15 mins
+              {districts.length || 20}
             </span>
             <span className="text-[12px] text-[#64748B] font-medium mt-0.5">
-              Avg. Response
+              Akure Districts
             </span>
           </div>
 
           <div className="flex flex-col items-center">
             <span className="text-[20px] sm:text-[24px] font-extrabold text-[#0A192F] leading-tight tabular-nums">
-              4.8 / 5.0
+              {averageDirectoryRating === "—" ? "New" : `${averageDirectoryRating} / 5.0`}
             </span>
             <span className="text-[12px] text-[#64748B] font-medium mt-0.5">
-              Customer Rating
+              Directory Rating
             </span>
           </div>
         </div>
@@ -1745,7 +1814,7 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
           {/* Header Row */}
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-[18px] font-bold text-[#0A192F] tracking-tight">
-              Top Rated in Akure
+              {homeQuery ? `Matching Artisans (${filteredTopArtisans.length})` : "Top Rated in Akure"}
             </h3>
 
             <button
@@ -1759,8 +1828,8 @@ export default function ClientDashboard({ onNavigate, initialTab, initialConvers
 
           {/* Artisan Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {topArtisans.length > 0 ? (
-              topArtisans.map((artisan, index) => (
+            {filteredTopArtisans.length > 0 ? (
+              filteredTopArtisans.map((artisan, index) => (
                 <div
                   key={artisan.id || `artisan-${index}`}
                   onClick={() => onNavigate?.("artisan-detail")}

@@ -48,7 +48,7 @@ interface ArtisanItem {
   };
   skills: string[];
   phone: string;
-  distanceKm: number;
+  isVerified: boolean;
 }
 
 export default function ArtisanDetailPage({
@@ -64,9 +64,16 @@ export default function ArtisanDetailPage({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLocation, setSelectedLocation] = useState("all");
-  const [sortBy, setSortBy] = useState<"nearest" | "rating" | "reviews">(
-    "nearest"
+  const [sortBy, setSortBy] = useState<"recommended" | "rating" | "reviews" | "price">(
+    "recommended"
   );
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [minRating, setMinRating] = useState(0);
+  const [directoryError, setDirectoryError] = useState<string | null>(null);
+  const [reviewsTarget, setReviewsTarget] = useState<ArtisanItem | null>(null);
+  const [reviewsList, setReviewsList] = useState<any[]>([]);
+  const [isLoadingReviews, setIsLoadingReviews] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const [locations, setLocations] = useState([
@@ -119,9 +126,9 @@ export default function ArtisanDetailPage({
     });
   }, []);
 
-  // 2. Fetch live artisans from Django filtered by activeCategory
-  useEffect(() => {
+  const fetchDirectory = () => {
     setIsLoading(true);
+    setDirectoryError(null);
     const params: { category?: string | number } = {};
     if (activeCategory) {
       params.category = activeCategory.id;
@@ -129,6 +136,11 @@ export default function ArtisanDetailPage({
 
     api.artisans.getDirectory(params).then((res) => {
       setIsLoading(false);
+      if (res.error) {
+        setDirectoryError(res.error);
+        setArtisansList([]);
+        return;
+      }
       if (res.data && Array.isArray(res.data)) {
         const dynamicArtisans: ArtisanItem[] = res.data.map((a: any, idx: number) => {
           const parsedSkills = a.services_offered
@@ -158,7 +170,7 @@ export default function ArtisanDetailPage({
             startingPrice: Number(a.starting_price) || 0,
             workingHours: a.working_hours || "Mon–Sat, 8:00 AM – 6:00 PM",
             bio: a.bio || "",
-            image: idx % 2 === 0 ? "/images/hero-artisan.jpg" : "/images/samuel-adekunle.jpg",
+            image: a.avatar_url || (idx % 2 === 0 ? "/images/hero-artisan.jpg" : "/images/samuel-adekunle.jpg"),
             statusBadge: {
               text: a.is_verified ? "Verified Pro" : "Active Artisan",
               icon: a.is_verified ? "★" : "•",
@@ -166,7 +178,7 @@ export default function ArtisanDetailPage({
             },
             skills: parsedSkills,
             phone: a.phone_number || "",
-            distanceKm: 1.2 + idx * 0.8,
+            isVerified: Boolean(a.is_verified),
           };
         });
         setArtisansList(dynamicArtisans);
@@ -174,9 +186,16 @@ export default function ArtisanDetailPage({
         setArtisansList([]);
       }
     });
+  };
+
+  // 2. Fetch live artisans from Django filtered by activeCategory
+  useEffect(() => {
+    fetchDirectory();
   }, [activeCategory]);
 
   // Filtering
+  const activeFilterCount = (verifiedOnly ? 1 : 0) + (minRating > 0 ? 1 : 0);
+
   const filteredArtisans = artisansList
     .filter((artisan) => {
       const query = searchQuery.toLowerCase().trim();
@@ -192,14 +211,29 @@ export default function ArtisanDetailPage({
         artisan.locationKey === selectedLocation ||
         artisan.location.toLowerCase().includes(selectedLocation.toLowerCase());
 
-      return matchesSearch && matchesLocation;
+      const matchesVerified = !verifiedOnly || artisan.isVerified;
+      const matchesRating = artisan.rating >= minRating;
+
+      return matchesSearch && matchesLocation && matchesVerified && matchesRating;
     })
     .sort((a, b) => {
-      if (sortBy === "nearest") return a.distanceKm - b.distanceKm;
       if (sortBy === "rating") return b.rating - a.rating;
       if (sortBy === "reviews") return b.reviewsCount - a.reviewsCount;
-      return 0;
+      if (sortBy === "price") return a.startingPrice - b.startingPrice;
+      if (a.isVerified !== b.isVerified) return a.isVerified ? -1 : 1;
+      return b.rating - a.rating;
     });
+
+  const handleOpenReviews = async (artisan: ArtisanItem) => {
+    setReviewsTarget(artisan);
+    setReviewsList([]);
+    setIsLoadingReviews(true);
+    const res = await api.artisans.getReviews(artisan.id);
+    setIsLoadingReviews(false);
+    if (res.data && Array.isArray(res.data)) {
+      setReviewsList(res.data);
+    }
+  };
 
   const handleContactAction = (type: "call" | "whatsapp", name: string) => {
     setActionNotice(
@@ -373,18 +407,54 @@ export default function ArtisanDetailPage({
             )}
           </div>
 
-          {/* Filter/Action Button with Notification Badge */}
+          {/* Filter/Action Button */}
           <button
             type="button"
-            className="relative w-[42px] h-[42px] rounded-2xl bg-[#0A192F] text-white flex items-center justify-center shadow-xs hover:bg-[#132B4C] active:scale-95 transition-all cursor-pointer shrink-0"
+            onClick={() => setIsFilterOpen((prev) => !prev)}
+            className={`relative w-[42px] h-[42px] rounded-2xl text-white flex items-center justify-center shadow-xs active:scale-95 transition-all cursor-pointer shrink-0 ${
+              isFilterOpen ? "bg-[#EA580C]" : "bg-[#0A192F] hover:bg-[#132B4C]"
+            }`}
             aria-label="Filter Options"
           >
             <SlidersHorizontal className="w-4 h-4 text-white stroke-[2.2]" />
-            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#EA580C] text-white text-[9px] font-extrabold flex items-center justify-center ring-2 ring-white">
-              2
-            </span>
+            {activeFilterCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#EA580C] text-white text-[9px] font-extrabold flex items-center justify-center ring-2 ring-white">
+                {activeFilterCount}
+              </span>
+            )}
           </button>
         </div>
+
+        {isFilterOpen && (
+          <div className="mt-2 bg-white rounded-2xl p-3 border border-[#E2E8F0] shadow-xs flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <label className="inline-flex items-center gap-1.5 font-bold text-[#06203D] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={verifiedOnly}
+                onChange={(e) => setVerifiedOnly(e.target.checked)}
+                className="accent-[#EA580C]"
+              />
+              <span>Verified Pros Only</span>
+            </label>
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold text-[#64748B]">Min Rating:</span>
+              {[0, 4, 4.5].map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setMinRating(r)}
+                  className={`px-2 py-0.5 rounded-lg font-bold cursor-pointer ${
+                    minRating === r
+                      ? "bg-[#0A192F] text-white"
+                      : "bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]"
+                  }`}
+                >
+                  {r === 0 ? "Any" : `${r}★+`}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* =========================================================================
             3. HORIZONTAL LOCATION CHIPS
@@ -436,13 +506,32 @@ export default function ArtisanDetailPage({
           {/* Dispatch CTA Button */}
           <button
             type="button"
-            onClick={() => handleContactAction("call", "Emergency Dispatch")}
+            onClick={() => {
+              if (filteredArtisans.length > 0) {
+                openRequestModal(filteredArtisans[0]);
+              } else if (onNavigate) {
+                onNavigate("client-dashboard");
+              }
+            }}
             className="bg-[#EA580C] hover:bg-[#C2410C] active:scale-95 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
           >
-            <Phone className="w-3 h-3 fill-white" />
-            <span>Dispatch</span>
+            <Zap className="w-3 h-3 fill-white" />
+            <span>Urgent Request</span>
           </button>
         </div>
+
+        {directoryError && (
+          <div className="mt-2 bg-red-50 border border-red-200 rounded-xl p-2.5 flex items-center justify-between text-[11px] text-red-700 font-semibold">
+            <span>{directoryError}</span>
+            <button
+              type="button"
+              onClick={fetchDirectory}
+              className="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[10px] font-bold cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Interactive Action Toast Notice */}
         {actionNotice && (
@@ -452,7 +541,7 @@ export default function ArtisanDetailPage({
         )}
 
         {/* =========================================================================
-            5. RESULTS HEADER: "X Artisans in Akure" & "Nearest First"
+            5. RESULTS HEADER: "X Artisans in Akure" & Sort Cycle
             ========================================================================= */}
         <div className="flex items-center justify-between mt-3.5 mb-1.5 px-0.5">
           <h3 className="text-[14.5px] font-extrabold text-[#06203D] tracking-tight">
@@ -464,21 +553,25 @@ export default function ArtisanDetailPage({
               type="button"
               onClick={() => {
                 setSortBy((prev) =>
-                  prev === "nearest"
+                  prev === "recommended"
                     ? "rating"
                     : prev === "rating"
                     ? "reviews"
-                    : "nearest"
+                    : prev === "reviews"
+                    ? "price"
+                    : "recommended"
                 );
               }}
               className="text-[11px] font-bold text-[#64748B] hover:text-[#06203D] flex items-center gap-0.5 cursor-pointer"
             >
               <span className="capitalize">
-                {sortBy === "nearest"
-                  ? "Nearest First"
+                {sortBy === "recommended"
+                  ? "Recommended"
                   : sortBy === "rating"
                   ? "Top Rated"
-                  : "Most Reviews"}
+                  : sortBy === "reviews"
+                  ? "Most Reviews"
+                  : "Lowest Rate"}
               </span>
               <ChevronDown className="w-3 h-3 text-[#64748B] stroke-[2.5]" />
             </button>
@@ -506,9 +599,11 @@ export default function ArtisanDetailPage({
                     className="object-cover object-top"
                   />
                   {/* Verified Indicator Badge */}
-                  <div className="w-4 h-4 rounded-full bg-[#10B981] border-2 border-white flex items-center justify-center absolute bottom-0 right-0 shadow-2xs">
-                    <Check className="w-2.5 h-2.5 text-white stroke-[3.5]" />
-                  </div>
+                  {artisan.isVerified && (
+                    <div className="w-4 h-4 rounded-full bg-[#10B981] border-2 border-white flex items-center justify-center absolute bottom-0 right-0 shadow-2xs">
+                      <Check className="w-2.5 h-2.5 text-white stroke-[3.5]" />
+                    </div>
+                  )}
                 </div>
 
                 {/* Info Column */}
@@ -542,15 +637,19 @@ export default function ArtisanDetailPage({
 
                     {/* Rating & Starting Price Line */}
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] mt-0.5">
-                    <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenReviews(artisan)}
+                      className="flex items-center gap-1 hover:underline cursor-pointer"
+                    >
                       <Star className="w-3 h-3 text-[#EA580C] fill-[#EA580C] shrink-0" />
                       <span className="font-extrabold text-[#06203D]">
                         {artisan.rating > 0 ? artisan.rating.toFixed(1) : "New"}
                       </span>
-                      <span className="text-[#64748B] text-[10px]">
+                      <span className="text-[#2563EB] font-semibold text-[10px]">
                         ({artisan.reviewsCount} reviews)
                       </span>
-                    </div>
+                    </button>
                     {artisan.startingPrice > 0 && (
                       <span className="text-[#16A34A] font-extrabold text-[10px] tabular-nums">
                         From ₦{artisan.startingPrice.toLocaleString()}
@@ -846,6 +945,61 @@ export default function ArtisanDetailPage({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Client Reviews Drawer/Modal */}
+      {reviewsTarget && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center z-50 p-3">
+          <div className="w-full max-w-md bg-white rounded-2xl p-4 shadow-2xl border border-[#E2E8F0] space-y-3 max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#EA580C]">
+                  Client Reviews
+                </span>
+                <h3 className="text-[15px] font-extrabold text-[#0A192F]">
+                  {reviewsTarget.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewsTarget(null)}
+                className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {isLoadingReviews ? (
+              <p className="text-[12px] text-[#64748B] py-6 text-center">
+                Loading verified reviews...
+              </p>
+            ) : reviewsList.length > 0 ? (
+              <div className="space-y-2.5">
+                {reviewsList.map((rev: any) => (
+                  <div
+                    key={rev.id}
+                    className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1"
+                  >
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-[#0A192F]">
+                        {rev.client_name || "Akure Client"}
+                      </span>
+                      <span className="text-[#EA580C] font-extrabold">
+                        {"★".repeat(Number(rev.rating) || 5)}
+                      </span>
+                    </div>
+                    <p className="text-[11.5px] text-[#475569] leading-relaxed">
+                      {rev.comment || "Satisfied with completed workmanship."}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[12px] text-[#64748B] py-6 text-center">
+                No written reviews submitted yet for this artisan.
+              </p>
+            )}
           </div>
         </div>
       )}

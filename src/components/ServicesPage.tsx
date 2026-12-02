@@ -33,6 +33,7 @@ interface CategoryItem {
   title: string;
   description: string;
   prosCount: string;
+  activeCountNum: number;
   locations: string;
   badge: { text: string; symbol: string } | null;
   iconBg: string;
@@ -76,6 +77,8 @@ export default function ServicesPage({ onNavigate }: ServicesPageProps) {
   const [selectedChip, setSelectedChip] = useState("all");
   const [servicesList, setServicesList] = useState<CategoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [showFiltersRow, setShowFiltersRow] = useState(true);
 
   // Helper to resolve icon and background from Django's icon_name or category name
   const resolveCategoryVisual = (cat: { name: string; icon_name?: string; slug?: string }) => {
@@ -159,34 +162,40 @@ export default function ServicesPage({ onNavigate }: ServicesPageProps) {
     };
   };
 
-  useEffect(() => {
-    async function loadCategories() {
-      setIsLoading(true);
-      const { data, error } = await api.catalog.getCategories();
-      if (data && data.length > 0) {
-        const mapped = data.map((cat, idx) => {
-          const visual = resolveCategoryVisual(cat);
-          return {
-            id: cat.id,
-            title: cat.name,
-            description: cat.description || "Verified local craftspeople ready for hire.",
-            prosCount: "Verified Pros Available",
-            locations: "Akure Metropolis & Suburbs",
-            badge: visual.badge,
-            iconBg: visual.iconBg,
-            iconColor: visual.iconColor,
-            icon: visual.icon,
-            category: visual.filterCategory,
-          };
-        });
-        setServicesList(mapped);
-      } else {
-        console.warn("Categories fetch fallback:", error);
-      }
-      setIsLoading(false);
+  async function loadCategories() {
+    setIsLoading(true);
+    setLoadError(null);
+    const { data, error } = await api.catalog.getCategories();
+    if (data && data.length > 0) {
+      const mapped = data.map((cat) => {
+        const visual = resolveCategoryVisual(cat);
+        const count = Number(cat.active_artisans_count ?? 0);
+        return {
+          id: cat.id,
+          title: cat.name,
+          description: cat.description || "Verified local craftspeople ready for hire.",
+          prosCount: count > 0 ? `${count} Active ${count === 1 ? "Pro" : "Pros"}` : "Request Quotes",
+          activeCountNum: count,
+          locations: "Akure Metropolis & Suburbs",
+          badge: visual.badge,
+          iconBg: visual.iconBg,
+          iconColor: visual.iconColor,
+          icon: visual.icon,
+          category: visual.filterCategory,
+        };
+      });
+      setServicesList(mapped);
+    } else if (error) {
+      setLoadError(error);
     }
+    setIsLoading(false);
+  }
+
+  useEffect(() => {
     loadCategories();
   }, []);
+
+  const totalActivePros = servicesList.reduce((acc, s) => acc + s.activeCountNum, 0);
 
   const filteredServices = servicesList.filter((service) => {
     const matchesSearch =
@@ -232,10 +241,15 @@ export default function ServicesPage({ onNavigate }: ServicesPageProps) {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="w-8 h-8 rounded-full bg-white border border-[#E5E7EB] shadow-xs flex items-center justify-center text-[#1F2937] hover:bg-gray-50 transition-colors cursor-pointer"
+              onClick={() => setShowFiltersRow((prev) => !prev)}
+              className={`w-8 h-8 rounded-full border shadow-xs flex items-center justify-center transition-colors cursor-pointer ${
+                showFiltersRow
+                  ? "bg-white border-[#E5E7EB] text-[#1F2937] hover:bg-gray-50"
+                  : "bg-[#0A192F] border-[#0A192F] text-white"
+              }`}
               aria-label="Filter Options"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#1F2937] stroke-[2.2]" />
+              <SlidersHorizontal className="w-3.5 h-3.5 stroke-[2.2]" />
             </button>
 
             <button
@@ -312,33 +326,52 @@ export default function ServicesPage({ onNavigate }: ServicesPageProps) {
 
           <div className="inline-flex items-center gap-1.5 bg-[#E8F8F1] border border-[#16A34A]/20 px-2 py-0.5 rounded-full text-[#16A34A] text-[9.5px] font-extrabold shadow-2xs">
             <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
-            <span>228 Verified Pros</span>
+            <span>
+              {totalActivePros > 0
+                ? `${totalActivePros} Active Pros`
+                : `${servicesList.length} Categories`}
+            </span>
           </div>
         </div>
+
+        {loadError && (
+          <div className="mt-2.5 bg-red-50 border border-red-200 rounded-2xl p-3 flex items-center justify-between gap-2 text-[11px] text-red-700 font-semibold">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={loadCategories}
+              className="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[10px] font-bold cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* =========================================================================
             5. FILTER CHIPS (All Categories, Home & Roof, Power & Electronic, etc.)
             ========================================================================= */}
-        <div className="flex items-center gap-2 mt-2.5 overflow-x-auto no-scrollbar pb-1">
-          {filterChips.map((chip) => {
-            const isSelected = selectedChip === chip.id;
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                onClick={() => setSelectedChip(chip.id)}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 flex items-center gap-1.5 transition-all cursor-pointer ${
-                  isSelected
-                    ? "bg-[#0A192F] text-white shadow-xs"
-                    : "bg-white text-[#475569] border border-[#E2E8F0] hover:bg-gray-50 shadow-2xs"
-                }`}
-              >
-                {chip.icon && <span>{chip.icon}</span>}
-                <span>{chip.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {showFiltersRow && (
+          <div className="flex items-center gap-2 mt-2.5 overflow-x-auto no-scrollbar pb-1">
+            {filterChips.map((chip) => {
+              const isSelected = selectedChip === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setSelectedChip(chip.id)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 flex items-center gap-1.5 transition-all cursor-pointer ${
+                    isSelected
+                      ? "bg-[#0A192F] text-white shadow-xs"
+                      : "bg-white text-[#475569] border border-[#E2E8F0] hover:bg-gray-50 shadow-2xs"
+                  }`}
+                >
+                  {chip.icon && <span>{chip.icon}</span>}
+                  <span>{chip.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* =========================================================================
             6. VERTICALLY STACKED SERVICE CARDS

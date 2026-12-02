@@ -101,6 +101,16 @@ export default function App() {
   const [otpError, setOtpError] = useState<string | null>(null);
   const [otpLoading, setOtpLoading] = useState(false);
 
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [resetStep, setResetStep] = useState<"request" | "confirm">("request");
+  const [resetIdentifier, setResetIdentifier] = useState("");
+  const [resetTargetEmail, setResetTargetEmail] = useState("");
+  const [resetOtp, setResetOtp] = useState("");
+  const [resetNewPassword, setResetNewPassword] = useState("");
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const [resetLoading, setResetLoading] = useState(false);
+
   const [akureDistricts, setAkureDistricts] = useState<{ id: number; name: string; slug: string }[]>([]);
   const [akureCategories, setAkureCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
 
@@ -423,8 +433,11 @@ export default function App() {
     const res = await api.auth.login(loginIdentifier.trim(), loginPassword.trim());
     setAuthLoading(false);
     if (res.error) {
-      if (res.status === 403 && loginIdentifier.includes("@")) {
-        setPendingVerifyEmail(loginIdentifier.trim());
+      const resolvedEmail =
+        res.errorData?.email ||
+        (loginIdentifier.includes("@") ? loginIdentifier.trim() : "");
+      if (res.status === 403 && resolvedEmail) {
+        setPendingVerifyEmail(resolvedEmail);
         setOtpInput("");
         setOtpError(null);
       }
@@ -432,6 +445,60 @@ export default function App() {
     } else {
       routeAfterLogin(tokenStorage.getUser(), true);
     }
+  };
+
+  const handleRequestPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetIdentifier.trim()) {
+      setResetError("Enter your registered email or phone number.");
+      return;
+    }
+    setResetLoading(true);
+    setResetError(null);
+    setResetMessage(null);
+    const res = await api.auth.requestPasswordReset(resetIdentifier.trim());
+    setResetLoading(false);
+    if (res.error) {
+      setResetError(res.error);
+      return;
+    }
+    const targetEmail =
+      res.data?.email ||
+      (resetIdentifier.includes("@") ? resetIdentifier.trim() : "");
+    setResetTargetEmail(targetEmail);
+    setResetMessage(
+      res.data?.detail || "If your account exists, a 6-digit reset code was sent to its email."
+    );
+    setResetStep("confirm");
+  };
+
+  const handleConfirmPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const emailToReset = resetTargetEmail.trim() || (resetIdentifier.includes("@") ? resetIdentifier.trim() : "");
+    if (!emailToReset) {
+      setResetError("Enter your registered email address.");
+      return;
+    }
+    setResetLoading(true);
+    setResetError(null);
+    const res = await api.auth.confirmPasswordReset({
+      email: emailToReset,
+      otp: resetOtp.trim(),
+      new_password: resetNewPassword,
+    });
+    setResetLoading(false);
+    if (res.error) {
+      setResetError(res.error);
+      return;
+    }
+    setShowForgotModal(false);
+    setResetStep("request");
+    setResetOtp("");
+    setResetNewPassword("");
+    setLoginIdentifier(emailToReset);
+    setLoginPassword("");
+    setAuthError(null);
+    setResetMessage(null);
   };
 
   const handleRegisterClient = async (e?: React.FormEvent) => {
@@ -453,6 +520,7 @@ export default function App() {
       phone_number: clientForm.phone.trim(),
       email,
       password: clientForm.password,
+      default_area: clientForm.area || "",
     });
     setAuthLoading(false);
     if (res.error) {
@@ -1349,6 +1417,22 @@ export default function App() {
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
+                    <div className="flex justify-end mt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetIdentifier(loginIdentifier);
+                          setResetTargetEmail(loginIdentifier.includes("@") ? loginIdentifier.trim() : "");
+                          setResetStep("request");
+                          setResetError(null);
+                          setResetMessage(null);
+                          setShowForgotModal(true);
+                        }}
+                        className="text-[12px] font-bold text-[#EA580C] hover:underline cursor-pointer"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
                   </div>
 
                   <button
@@ -2136,6 +2220,114 @@ export default function App() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          PASSWORD RESET MODAL (Request OTP -> Confirm New Password)
+          ===================================================================== */}
+      {showForgotModal && (
+        <div className="fixed inset-0 bg-[#0A192F]/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#E2E8F0] space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FFF7ED] text-[#EA580C] text-[10.5px] font-bold uppercase tracking-wider">
+                  Account Recovery
+                </span>
+                <h3 className="text-[18px] font-extrabold text-[#0A192F] mt-1">
+                  {resetStep === "request" ? "Reset Your Password" : "Enter Reset Code & New Password"}
+                </h3>
+                <p className="text-[12.5px] text-[#64748B] mt-0.5">
+                  {resetStep === "request"
+                    ? "Enter your email or registered phone number to receive a 6-digit password reset code."
+                    : "Enter the 6-digit code sent to your email and choose a new password."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {resetError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[12px] font-semibold">
+                {resetError}
+              </div>
+            )}
+            {resetMessage && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[12px] font-semibold">
+                {resetMessage}
+              </div>
+            )}
+
+            {resetStep === "request" ? (
+              <form onSubmit={handleRequestPasswordReset} className="space-y-3">
+                <input
+                  type="text"
+                  value={resetIdentifier}
+                  onChange={(e) => setResetIdentifier(e.target.value)}
+                  placeholder="Registered email or phone (e.g. 0803...)"
+                  className="w-full h-11 px-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13.5px] outline-none focus:border-[#EA580C]"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={resetLoading}
+                  className="w-full h-10 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-[13px] font-bold cursor-pointer shadow-xs"
+                >
+                  {resetLoading ? "Sending Code..." : "Send 6-Digit Reset Code"}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleConfirmPasswordReset} className="space-y-3">
+                <input
+                  type="email"
+                  value={resetTargetEmail}
+                  onChange={(e) => setResetTargetEmail(e.target.value)}
+                  placeholder="Account email address"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] outline-none focus:border-[#EA580C]"
+                  required
+                />
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={resetOtp}
+                  onChange={(e) => setResetOtp(e.target.value)}
+                  placeholder="6-digit reset OTP"
+                  className="w-full h-11 px-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center text-[18px] font-extrabold tracking-[0.25em] outline-none focus:border-[#EA580C] tabular-nums"
+                  required
+                />
+                <input
+                  type="password"
+                  minLength={6}
+                  value={resetNewPassword}
+                  onChange={(e) => setResetNewPassword(e.target.value)}
+                  placeholder="New password (min 6 characters)"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] outline-none focus:border-[#EA580C]"
+                  required
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setResetStep("request")}
+                    className="px-4 h-10 rounded-xl border border-[#E2E8F0] text-[#475569] text-[12.5px] font-bold hover:bg-gray-50 cursor-pointer"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={resetLoading}
+                    className="flex-1 h-10 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-[13px] font-bold cursor-pointer shadow-xs"
+                  >
+                    {resetLoading ? "Resetting..." : "Confirm New Password"}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

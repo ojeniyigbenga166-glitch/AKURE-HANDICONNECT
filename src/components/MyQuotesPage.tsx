@@ -32,10 +32,11 @@ interface MyQuotesPageProps {
 
 interface QuoteItem {
   id: string;
+  jobId: string;
   taskTitle: string;
   clientName: string;
   district: string;
-  status: "accepted" | "pending" | "completed" | "declined";
+  status: "accepted" | "pending" | "completed" | "declined" | "withdrawn";
   statusLabel: string;
   statusClass: string;
   offerPrice: number;
@@ -44,8 +45,6 @@ interface QuoteItem {
   pitch: string;
   submittedTime: string;
   clientPhone?: string;
-  rating?: number;
-  reviewComment?: string;
 }
 
 export default function MyQuotesPage({ onBack, onNavigate }: MyQuotesPageProps) {
@@ -56,31 +55,76 @@ export default function MyQuotesPage({ onBack, onNavigate }: MyQuotesPageProps) 
 
   const [quotesList, setQuotesList] = useState<QuoteItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [editingQuote, setEditingQuote] = useState<QuoteItem | null>(null);
+  const [editPrice, setEditPrice] = useState("");
+  const [editEta, setEditEta] = useState("");
+  const [editPitch, setEditPitch] = useState("");
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
-  useEffect(() => {
-    // Load user's artisan quotes from my jobs if authenticated
-    if (tokenStorage.getAccessToken()) {
-      api.jobs.getMyJobs("artisan").then((res) => {
-        setIsLoading(false);
-        if (res.data && Array.isArray(res.data)) {
+  const loadQuotes = () => {
+    if (!tokenStorage.getAccessToken()) {
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    setLoadError(null);
+    const meId = tokenStorage.getUser()?.id;
+    api.jobs.getMyJobs("artisan").then((res) => {
+      setIsLoading(false);
+      if (res.error) {
+        setLoadError(res.error);
+        setQuotesList([]);
+        return;
+      }
+      if (res.data && Array.isArray(res.data)) {
         const backendQuotes: QuoteItem[] = [];
         res.data.forEach((j: any) => {
           if (Array.isArray(j.quotes)) {
             j.quotes.forEach((q: any) => {
+              if (meId && q.artisan && String(q.artisan) !== String(meId)) {
+                return;
+              }
+              const isJobCompleted = j.status === "completed" && q.status === "accepted";
+              let mappedStatus: QuoteItem["status"] = "pending";
+              let statusLabel = "Pending Client Review";
+              let statusClass = "bg-[#FFF0E6] text-[#EA580C] border-[#FED7AA]";
+
+              if (isJobCompleted) {
+                mappedStatus = "completed";
+                statusLabel = "Completed & Paid";
+                statusClass = "bg-[#EEF4FE] text-[#2563EB] border-[#BFDBFE]";
+              } else if (q.status === "accepted") {
+                mappedStatus = "accepted";
+                statusLabel = j.status === "in_progress" ? "In Progress" : "Accepted & Assigned";
+                statusClass = "bg-[#E6F9F0] text-[#10B981] border-[#10B981]/20";
+              } else if (q.status === "rejected") {
+                mappedStatus = "declined";
+                statusLabel = "Declined";
+                statusClass = "bg-gray-100 text-[#64748B] border-gray-200";
+              } else if (q.status === "withdrawn") {
+                mappedStatus = "withdrawn";
+                statusLabel = "Withdrawn";
+                statusClass = "bg-gray-100 text-[#64748B] border-gray-200";
+              }
+
               backendQuotes.push({
                 id: String(q.id),
+                jobId: String(j.id),
                 taskTitle: j.title || "Akure Service Request",
                 clientName: j.client_name || "Client",
                 district: `${j.district_name || "Akure"}, Ondo`,
-                status: q.status === "accepted" ? "accepted" : q.status === "rejected" ? "declined" : "pending",
-                statusLabel: q.status === "accepted" ? "Accepted & Assigned" : q.status === "rejected" ? "Declined" : "Pending Client Review",
-                statusClass: q.status === "accepted" ? "bg-[#E6F9F0] text-[#10B981] border-[#10B981]/20" : "bg-[#FFF0E6] text-[#EA580C] border-[#FED7AA]",
+                status: mappedStatus,
+                statusLabel,
+                statusClass,
                 offerPrice: Number(q.price) || 15000,
                 clientBudget: `₦${Number(j.budget_min || 10000).toLocaleString()} – ₦${Number(j.budget_max || 20000).toLocaleString()}`,
                 arrivalTime: q.eta || "Today",
                 pitch: q.pitch || "Professional repair and parts guarantee included.",
-                submittedTime: "Recently",
-                clientPhone: j.client_phone,
+                submittedTime: q.created_at
+                  ? new Date(q.created_at).toLocaleDateString()
+                  : "Recently",
+                clientPhone: j.client_phone || "",
               });
             });
           }
@@ -90,10 +134,11 @@ export default function MyQuotesPage({ onBack, onNavigate }: MyQuotesPageProps) 
         setQuotesList([]);
       }
     });
-  } else {
-    setIsLoading(false);
-  }
-}, []);
+  };
+
+  useEffect(() => {
+    loadQuotes();
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -108,8 +153,61 @@ export default function MyQuotesPage({ onBack, onNavigate }: MyQuotesPageProps) 
         return;
       }
     }
-    setQuotesList((prev) => prev.filter((q) => q.id !== quoteId));
+    setQuotesList((prev) =>
+      prev.map((q) =>
+        q.id === quoteId
+          ? {
+              ...q,
+              status: "withdrawn",
+              statusLabel: "Withdrawn",
+              statusClass: "bg-gray-100 text-[#64748B] border-gray-200",
+            }
+          : q
+      )
+    );
     showToast(`Quote for "${title}" has been withdrawn.`);
+  };
+
+  const handleOpenEdit = (quote: QuoteItem) => {
+    setEditingQuote(quote);
+    setEditPrice(String(quote.offerPrice));
+    setEditEta(quote.arrivalTime);
+    setEditPitch(quote.pitch);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingQuote) return;
+    const numericPrice = Number(editPrice);
+    if (!numericPrice || numericPrice <= 0) {
+      showToast("Please enter a valid bid price.");
+      return;
+    }
+    setIsSavingEdit(true);
+    const res = await api.quotes.submitQuote(editingQuote.jobId, {
+      price: numericPrice,
+      eta: editEta.trim() || "Within 45 mins",
+      pitch: editPitch.trim(),
+    });
+    setIsSavingEdit(false);
+    if (res.error) {
+      showToast(res.error);
+      return;
+    }
+    setQuotesList((prev) =>
+      prev.map((q) =>
+        q.id === editingQuote.id
+          ? {
+              ...q,
+              offerPrice: numericPrice,
+              arrivalTime: editEta.trim() || q.arrivalTime,
+              pitch: editPitch.trim() || q.pitch,
+            }
+          : q
+      )
+    );
+    setEditingQuote(null);
+    showToast(`✓ Bid updated to ₦${numericPrice.toLocaleString()}!`);
   };
 
   const filteredQuotes = quotesList.filter((q) => {
@@ -273,6 +371,18 @@ export default function MyQuotesPage({ onBack, onNavigate }: MyQuotesPageProps) 
             4. QUOTES LIST CARDS
             ========================================================================= */}
         <div className="flex flex-col gap-2.5 mt-2">
+          {loadError && (
+            <div className="bg-red-50 border border-red-200 rounded-2xl p-3 flex items-center justify-between gap-2 text-[11px] text-red-700 font-semibold">
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={loadQuotes}
+                className="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[10px] font-bold cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {filteredQuotes.map((quote) => (
             <div
               key={quote.id}
@@ -332,7 +442,13 @@ export default function MyQuotesPage({ onBack, onNavigate }: MyQuotesPageProps) 
                   <div className="grid grid-cols-2 gap-2 mt-0.5">
                     <button
                       type="button"
-                      onClick={() => showToast(`Calling ${quote.clientName} (${quote.clientPhone})...`)}
+                      onClick={() => {
+                        if (!quote.clientPhone) {
+                          showToast("Client phone is unavailable; use Messages to contact the client.");
+                          return;
+                        }
+                        window.open(`tel:${quote.clientPhone}`);
+                      }}
                       className="bg-[#EEF4FE] hover:bg-[#E0ECFF] text-[#2563EB] text-[11px] font-bold py-1.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Phone className="w-3 h-3 text-[#2563EB] stroke-[2.5]" />
@@ -341,7 +457,14 @@ export default function MyQuotesPage({ onBack, onNavigate }: MyQuotesPageProps) 
 
                     <button
                       type="button"
-                      onClick={() => showToast(`Opening WhatsApp with ${quote.clientName}...`)}
+                      onClick={() => {
+                        if (!quote.clientPhone) {
+                          showToast("Client phone is unavailable; use Messages to contact the client.");
+                          return;
+                        }
+                        const wa = quote.clientPhone.replace(/\D/g, "").replace(/^0/, "234");
+                        window.open(`https://wa.me/${wa}`, "_blank");
+                      }}
                       className="bg-[#16A34A] hover:bg-[#15803D] text-white text-[11px] font-bold py-1.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
                     >
                       {/* WhatsApp Icon */}
@@ -362,7 +485,7 @@ export default function MyQuotesPage({ onBack, onNavigate }: MyQuotesPageProps) 
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => showToast(`Opening quote editor for "${quote.taskTitle}"`)}
+                      onClick={() => handleOpenEdit(quote)}
                       className="text-[#2563EB] hover:underline text-[10px] font-bold flex items-center gap-0.5 cursor-pointer px-1 py-0.5"
                     >
                       <Edit3 className="w-2.5 h-2.5" />
@@ -388,7 +511,7 @@ export default function MyQuotesPage({ onBack, onNavigate }: MyQuotesPageProps) 
                     <span>Payout credited to wallet</span>
                   </div>
                   <span className="font-semibold text-[#06203D]">
-                    ★ {quote.rating} Rating
+                    ₦{quote.offerPrice.toLocaleString()}
                   </span>
                 </div>
               )}
@@ -418,6 +541,78 @@ export default function MyQuotesPage({ onBack, onNavigate }: MyQuotesPageProps) 
       {toastMessage && (
         <div className="absolute top-3 left-4 right-4 bg-[#06203D] text-white py-2 px-3 rounded-xl text-[11px] font-semibold text-center shadow-lg z-50 animate-bounce">
           {toastMessage}
+        </div>
+      )}
+
+      {/* Edit Pending Quote Modal */}
+      {editingQuote && (
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center z-40 p-3">
+          <div className="w-full max-w-md bg-white rounded-2xl p-4 shadow-2xl border border-[#E5E7EB] space-y-3">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+              <div>
+                <span className="text-[10px] font-bold text-[#EA580C] uppercase tracking-wider">
+                  Update Bid
+                </span>
+                <h3 className="text-[14px] font-extrabold text-[#06203D] truncate">
+                  {editingQuote.taskTitle}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingQuote(null)}
+                className="p-1 rounded-full text-[#64748B] hover:text-[#06203D] cursor-pointer"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEdit} className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10.5px] font-bold text-[#374151] block mb-1">
+                    Price (₦)
+                  </label>
+                  <input
+                    type="number"
+                    value={editPrice}
+                    onChange={(e) => setEditPrice(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] font-bold text-[#06203D]"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-[10.5px] font-bold text-[#374151] block mb-1">
+                    Arrival ETA
+                  </label>
+                  <input
+                    type="text"
+                    value={editEta}
+                    onChange={(e) => setEditEta(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] text-[#06203D]"
+                    required
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-[10.5px] font-bold text-[#374151] block mb-1">
+                  Diagnostic Pitch
+                </label>
+                <textarea
+                  rows={3}
+                  value={editPitch}
+                  onChange={(e) => setEditPitch(e.target.value)}
+                  className="w-full p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] text-[#06203D]"
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSavingEdit}
+                className="w-full h-10 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-[12px] font-bold cursor-pointer"
+              >
+                {isSavingEdit ? "Updating Bid..." : "Save Updated Bid"}
+              </button>
+            </form>
+          </div>
         </div>
       )}
 

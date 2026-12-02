@@ -37,7 +37,7 @@ interface Transaction {
   amount: number;
   date: string;
   reference: string;
-  status: "successful" | "pending" | "processing";
+  status: "completed" | "pending" | "failed";
   recipientOrClient: string;
 }
 
@@ -47,57 +47,107 @@ export default function ArtisanWalletPage({
 }: ArtisanWalletPageProps) {
   const [balance, setBalance] = useState(0);
   const [pendingBalance, setPendingBalance] = useState(0);
+  const [bankName, setBankName] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [accountName, setAccountName] = useState("");
   const [filterType, setFilterType] = useState<"all" | "credit" | "debit">("all");
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [walletError, setWalletError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [artisanName, setArtisanName] = useState(() => {
     const localUser = tokenStorage.getUser();
     return localUser ? `${localUser.first_name || ""} ${localUser.last_name || ""}`.trim() || localUser.phone_number : "";
   });
+  const [avatarUrl, setAvatarUrl] = useState(() => {
+    const localUser = tokenStorage.getUser();
+    return localUser?.artisan_profile?.avatar_url || "/images/hero-artisan.jpg";
+  });
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
+  const loadWalletData = () => {
+    if (!tokenStorage.getAccessToken()) return;
+    setWalletError(null);
+    api.wallet.getSummary().then((res) => {
+      if (res.error) {
+        setWalletError(res.error);
+        return;
+      }
+      if (res.data) {
+        setBalance(Number(res.data.available_balance || 0));
+        setPendingBalance(Number(res.data.escrow_balance || 0));
+        setBankName(res.data.bank_name || "");
+        setAccountNumber(res.data.account_number || "");
+        setAccountName(res.data.account_name || "");
+      }
+    });
+
+    api.wallet.getTransactions().then((res) => {
+      if (res.data && Array.isArray(res.data)) {
+        const mapped: Transaction[] = res.data.map((t: any) => ({
+          id: String(t.id),
+          title: t.description || "Wallet Transaction",
+          category: t.tx_type === "debit" ? "debit" : "credit",
+          amount: Number(t.amount || 0),
+          date: new Date(t.created_at).toLocaleDateString(),
+          reference: t.reference,
+          status:
+            t.status === "failed"
+              ? "failed"
+              : t.status === "pending"
+              ? "pending"
+              : "completed",
+          recipientOrClient: t.tx_type === "debit" ? "Bank Payout" : "Akure Client",
+        }));
+        setTransactions(mapped);
+      }
+    });
+  };
+
   useEffect(() => {
-    // 1. Fetch artisan profile details if authenticated
     if (tokenStorage.getAccessToken()) {
       api.auth.getMe().then((res) => {
         if (res.data) {
           const name = `${res.data.first_name || ""} ${res.data.last_name || ""}`.trim() || res.data.phone_number;
           if (name) setArtisanName(name);
+          if (res.data.artisan_profile?.avatar_url) {
+            setAvatarUrl(res.data.artisan_profile.avatar_url);
+          }
         }
       });
     }
-
-    // 2. Load live wallet summary & transactions from backend (with job fallback)
-    if (tokenStorage.getAccessToken()) {
-      api.wallet.getSummary().then((res) => {
-        if (res.data) {
-          setBalance(Number(res.data.available_balance || 0));
-          setPendingBalance(Number(res.data.escrow_balance || 0));
-        }
-      });
-
-      api.wallet.getTransactions().then((res) => {
-        if (res.data && Array.isArray(res.data) && res.data.length > 0) {
-          const mapped: Transaction[] = res.data.map((t: any) => ({
-            id: String(t.id),
-            title: t.description || "Wallet Transaction",
-            category: t.tx_type === "debit" ? "debit" : "credit",
-            amount: Number(t.amount || 0),
-            date: new Date(t.created_at).toLocaleDateString(),
-            reference: t.reference,
-            status: t.status === "failed" ? "pending" : "successful",
-            recipientOrClient: t.tx_type === "debit" ? "Bank Payout" : "Akure Client",
-          }));
-          setTransactions(mapped);
-        }
-      });
-    }
+    loadWalletData();
   }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const handleDownloadStatement = () => {
+    if (transactions.length === 0) {
+      showToast("No wallet transactions available to export yet.");
+      return;
+    }
+    const headers = ["Date", "Reference", "Description", "Type", "Amount (NGN)", "Status"];
+    const rows = transactions.map((tx) => [
+      tx.date,
+      tx.reference,
+      `"${(tx.title || "").replace(/"/g, '""')}"`,
+      tx.category,
+      String(tx.amount),
+      tx.status,
+    ]);
+    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `akure-handiconnect-wallet-statement.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast("✓ Wallet statement downloaded (CSV).");
   };
 
   const handleWithdraw = async (e: React.FormEvent) => {
@@ -111,35 +161,56 @@ export default function ArtisanWalletPage({
       showToast("Insufficient wallet balance.");
       return;
     }
-
-    if (tokenStorage.getAccessToken()) {
-      const res = await api.wallet.withdraw({ amount: amountNum });
-      if (res.error) {
-        showToast(res.error);
-        return;
-      }
-      if (res.data?.wallet) {
-        setBalance(Number(res.data.wallet.available_balance));
-      } else {
-        setBalance((prev) => prev - amountNum);
-      }
-    } else {
-      setBalance((prev) => prev - amountNum);
+    if (!bankName.trim() || !accountNumber.trim() || !accountName.trim()) {
+      showToast("Please enter your Nigerian bank name, account number, and account name.");
+      return;
+    }
+    if (!tokenStorage.getAccessToken()) {
+      showToast("Please sign in to request a payout.");
+      return;
     }
 
-    const newTx: Transaction = {
-      id: `tx-${Date.now()}`,
-      title: "Bank Transfer Withdrawal",
-      category: "debit",
+    setIsWithdrawing(true);
+    const res = await api.wallet.withdraw({
       amount: amountNum,
-      date: "Just now",
-      reference: `HC-PAY-${Math.floor(1000 + Math.random() * 9000)}`,
-      status: "pending",
-      recipientOrClient: "Bank Payout",
-    };
-    setTransactions([newTx, ...transactions]);
+      bank_name: bankName.trim(),
+      account_number: accountNumber.trim(),
+      account_name: accountName.trim(),
+    });
+    setIsWithdrawing(false);
+    if (res.error) {
+      showToast(res.error);
+      return;
+    }
+
+    if (res.data?.wallet) {
+      setBalance(Number(res.data.wallet.available_balance));
+      setBankName(res.data.wallet.bank_name || bankName.trim());
+      setAccountNumber(res.data.wallet.account_number || accountNumber.trim());
+      setAccountName(res.data.wallet.account_name || accountName.trim());
+    }
+    const createdTx = res.data?.transaction;
+    if (createdTx) {
+      const newTx: Transaction = {
+        id: String(createdTx.id),
+        title: createdTx.description || "Bank Transfer Withdrawal",
+        category: "debit",
+        amount: Number(createdTx.amount || amountNum),
+        date: new Date(createdTx.created_at || Date.now()).toLocaleDateString(),
+        reference: createdTx.reference,
+        status:
+          createdTx.status === "completed"
+            ? "completed"
+            : createdTx.status === "failed"
+            ? "failed"
+            : "pending",
+        recipientOrClient: "Bank Payout",
+      };
+      setTransactions((prev) => [newTx, ...prev]);
+    }
+    setWithdrawAmount("");
     setIsWithdrawModalOpen(false);
-    showToast(`✓ ₦${amountNum.toLocaleString()} withdrawal submitted!`);
+    showToast(`✓ ₦${amountNum.toLocaleString()} withdrawal requested!`);
   };
 
   const filteredTransactions = transactions.filter((tx) => {
@@ -178,7 +249,7 @@ export default function ArtisanWalletPage({
 
           <div className="w-7 h-7 rounded-full overflow-hidden border border-black/10 relative shrink-0 shadow-2xs">
             <Image
-              src="/images/hero-artisan.jpg"
+              src={avatarUrl || "/images/hero-artisan.jpg"}
               alt={artisanName || "Artisan Profile"}
               fill
               sizes="28px"
@@ -186,6 +257,19 @@ export default function ArtisanWalletPage({
             />
           </div>
         </div>
+
+        {walletError && (
+          <div className="mt-2 bg-red-50 border border-red-200 rounded-2xl p-2.5 flex items-center justify-between text-[11px] text-red-700 font-semibold">
+            <span>{walletError}</span>
+            <button
+              type="button"
+              onClick={loadWalletData}
+              className="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[10px] font-bold cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* =========================================================================
             2. PRIMARY WALLET BALANCE CARD (Premium Dark Navy)
@@ -236,7 +320,7 @@ export default function ArtisanWalletPage({
             {/* Payout Settings / Statement */}
             <button
               type="button"
-              onClick={() => showToast("Downloading October Earnings Statement (PDF)...")}
+              onClick={handleDownloadStatement}
               className="bg-white/10 hover:bg-white/15 active:scale-95 text-white text-[12px] font-bold py-2 px-3 rounded-xl border border-white/15 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
@@ -246,7 +330,7 @@ export default function ArtisanWalletPage({
         </div>
 
         {/* =========================================================================
-            3. LINKED BANK ACCOUNT CARD (Akure Local Bank)
+            3. LINKED BANK ACCOUNT CARD
             ========================================================================= */}
         <div className="bg-white rounded-2xl p-3 border border-[#F0F2F5] shadow-2xs mt-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -256,22 +340,27 @@ export default function ArtisanWalletPage({
             <div className="flex flex-col">
               <div className="flex items-center gap-1">
                 <span className="text-[12.5px] font-extrabold text-[#06203D]">
-                  First Bank of Nigeria
+                  {bankName || "No Payout Bank Saved"}
                 </span>
-                <span className="text-[9px] bg-[#E6F9F0] text-[#10B981] font-extrabold px-1.5 py-0.2 rounded">
-                  Verified
-                </span>
+                {bankName && accountNumber && (
+                  <span className="text-[9px] bg-[#E6F9F0] text-[#10B981] font-extrabold px-1.5 py-0.2 rounded">
+                    Saved
+                  </span>
+                )}
               </div>
               <span className="text-[10px] text-[#64748B] font-medium mt-0.5">
-                0123 •••• ••89 — {artisanName || "Verified Artisan"}
+                {accountNumber
+                  ? `${accountNumber} — ${accountName || artisanName || "Account Holder"}`
+                  : "Set your bank details when requesting a withdrawal"}
               </span>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={() => showToast("Bank account verified with NUBAN & NIN")}
+            onClick={() => setIsWithdrawModalOpen(true)}
             className="text-[#64748B] hover:text-[#06203D] p-1 cursor-pointer"
+            aria-label="Edit Payout Bank"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -406,8 +495,20 @@ export default function ArtisanWalletPage({
                       {tx.category === "credit" ? "+" : "-"}₦
                       {tx.amount.toLocaleString()}
                     </span>
-                    <span className="text-[8.5px] text-[#10B981] font-bold block mt-0.5">
-                      Successful
+                    <span
+                      className={`text-[8.5px] font-bold block mt-0.5 capitalize ${
+                        tx.status === "completed"
+                          ? "text-[#10B981]"
+                          : tx.status === "failed"
+                          ? "text-[#DC2626]"
+                          : "text-[#D97706]"
+                      }`}
+                    >
+                      {tx.status === "completed"
+                        ? "Successful"
+                        : tx.status === "failed"
+                        ? "Failed"
+                        : "Pending"}
                     </span>
                   </div>
                 </div>
@@ -452,22 +553,50 @@ export default function ArtisanWalletPage({
             </div>
 
             <form onSubmit={handleWithdraw} className="flex flex-col gap-2.5">
-              {/* Linked Bank Preview */}
-              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-[#2563EB]" />
-                  <div className="flex flex-col">
-                    <span className="text-[11px] font-bold text-[#06203D]">
-                      First Bank of Nigeria
-                    </span>
-                    <span className="text-[9.5px] text-[#64748B]">
-                      0123456789 • {artisanName || "Verified Artisan"}
-                    </span>
+              {/* Editable Bank Destination */}
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] font-bold text-[#374151] block mb-0.5">
+                      Bank Name
+                    </label>
+                    <input
+                      type="text"
+                      value={bankName}
+                      onChange={(e) => setBankName(e.target.value)}
+                      placeholder="e.g. GTBank / Access"
+                      className="w-full h-8 px-2.5 bg-white border border-[#E2E8F0] rounded-lg text-[11px] font-semibold text-[#06203D] outline-none focus:border-[#EA580C]"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-[#374151] block mb-0.5">
+                      Account Number
+                    </label>
+                    <input
+                      type="text"
+                      value={accountNumber}
+                      onChange={(e) => setAccountNumber(e.target.value)}
+                      placeholder="10-digit NUBAN"
+                      maxLength={10}
+                      className="w-full h-8 px-2.5 bg-white border border-[#E2E8F0] rounded-lg text-[11px] font-semibold text-[#06203D] outline-none focus:border-[#EA580C]"
+                      required
+                    />
                   </div>
                 </div>
-                <span className="text-[9px] bg-[#E6F9F0] text-[#10B981] font-bold px-1.5 py-0.5 rounded">
-                  Direct NUBAN
-                </span>
+                <div>
+                  <label className="text-[10px] font-bold text-[#374151] block mb-0.5">
+                    Account Name
+                  </label>
+                  <input
+                    type="text"
+                    value={accountName}
+                    onChange={(e) => setAccountName(e.target.value)}
+                    placeholder={artisanName || "Account holder name"}
+                    className="w-full h-8 px-2.5 bg-white border border-[#E2E8F0] rounded-lg text-[11px] font-semibold text-[#06203D] outline-none focus:border-[#EA580C]"
+                    required
+                  />
+                </div>
               </div>
 
               {/* Amount Input */}
@@ -519,10 +648,15 @@ export default function ArtisanWalletPage({
               {/* Submit Button */}
               <button
                 type="submit"
-                className="w-full h-[44px] bg-[#EA580C] hover:bg-[#C2410C] active:scale-95 text-white text-[12.5px] font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1"
+                disabled={isWithdrawing}
+                className="w-full h-[44px] bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 active:scale-95 text-white text-[12.5px] font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1"
               >
                 <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
-                <span>Confirm & Transfer ₦{Number(withdrawAmount || 0).toLocaleString()}</span>
+                <span>
+                  {isWithdrawing
+                    ? "Submitting Payout..."
+                    : `Confirm & Request ₦${Number(withdrawAmount || 0).toLocaleString()}`}
+                </span>
               </button>
             </form>
           </div>
