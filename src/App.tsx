@@ -31,6 +31,8 @@ import ClientDashboard from "@/components/ClientDashboard";
 import ServicesPage from "@/components/ServicesPage";
 import ArtisanDetailPage from "@/components/ArtisanDetailPage";
 import ArtisanDashboard from "@/components/ArtisanDashboard";
+import ArtisanProfileManager from "@/components/ArtisanProfileManager";
+import PublicArtisanProfilePage from "@/components/PublicArtisanProfilePage";
 import MyQuotesPage from "@/components/MyQuotesPage";
 import ArtisanWalletPage from "@/components/ArtisanWalletPage";
 import ArtisanKycPage from "@/components/ArtisanKycPage";
@@ -43,8 +45,10 @@ type ScreenState =
   | "client-dashboard"
   | "services"
   | "artisan-detail"
+  | "public-artisan-profile"
   | "futa-declutter"
   | "artisan-dashboard"
+  | "artisan-profile"
   | "artisan-quotes"
   | "artisan-wallet"
   | "artisan-kyc"
@@ -82,6 +86,8 @@ export default function App() {
     "requests" | "messages" | "profile"
   >("requests");
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [selectedArtisanId, setSelectedArtisanId] = useState<string | null>(null);
+  const [isArtisanPreviewMode, setIsArtisanPreviewMode] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isArtisanMenuOpen, setIsArtisanMenuOpen] = useState(false);
   const [showRoleChooserModal, setShowRoleChooserModal] = useState(false);
@@ -231,6 +237,7 @@ export default function App() {
   const protectedClientScreens: ScreenState[] = ["client-dashboard", "messages", "profile"];
   const protectedArtisanScreens: ScreenState[] = [
     "artisan-dashboard",
+    "artisan-profile",
     "artisan-quotes",
     "artisan-wallet",
     "artisan-kyc",
@@ -267,8 +274,13 @@ export default function App() {
       const inArtisanContext =
         isArtisanScreen || (userActiveRole === "artisan" && hasArtisan) || (!hasClient && hasArtisan);
       if (inArtisanContext && hasArtisan) {
+        if (screen === "profile") {
+          setCurrentScreen("artisan-profile");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
         if (payload?.conversationId) setSelectedConversationId(String(payload.conversationId));
-        setArtisanDashboardTab(screen === "profile" ? "profile" : "messages");
+        setArtisanDashboardTab("messages");
         setCurrentScreen("artisan-dashboard");
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
@@ -287,6 +299,13 @@ export default function App() {
 
     if (payload?.conversationId) {
       setSelectedConversationId(String(payload.conversationId));
+    }
+
+    if (screen === "public-artisan-profile" && payload?.artisanId) {
+      setSelectedArtisanId(String(payload.artisanId));
+      setIsArtisanPreviewMode(Boolean(payload.previewMode));
+    } else if (screen !== "public-artisan-profile") {
+      setIsArtisanPreviewMode(false);
     }
 
     if (payload?.tab) {
@@ -654,6 +673,7 @@ export default function App() {
 
   const isArtisanScreen = [
     "artisan-dashboard",
+    "artisan-profile",
     "artisan-quotes",
     "artisan-wallet",
     "artisan-kyc",
@@ -786,6 +806,18 @@ export default function App() {
                     >
                       <LayoutDashboard className="w-4 h-4" />
                       <span>Artisan Dashboard</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate("artisan-profile")}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] font-semibold text-left cursor-pointer ${
+                        currentScreen === "artisan-profile"
+                          ? "bg-[#FFF7ED] text-[#EA580C]"
+                          : "text-[#0A192F] hover:bg-[#F8FAFC]"
+                      }`}
+                    >
+                      <User className="w-4 h-4" />
+                      <span>My Profile</span>
                     </button>
                     <button
                       type="button"
@@ -1001,6 +1033,7 @@ export default function App() {
               ...(hasArtisanRole
                 ? [
                     { id: "artisan-dashboard" as ScreenState, label: "Artisan Dashboard" },
+                    { id: "artisan-profile" as ScreenState, label: "My Profile" },
                     { id: "artisan-quotes" as ScreenState, label: "My Quotes & Bids" },
                     { id: "artisan-wallet" as ScreenState, label: "Artisan Wallet" },
                     { id: "artisan-kyc" as ScreenState, label: "KYC Verification" },
@@ -1071,6 +1104,19 @@ export default function App() {
                 />
               )}
 
+              {currentScreen === "public-artisan-profile" && selectedArtisanId && (
+                <PublicArtisanProfilePage
+                  artisanId={selectedArtisanId}
+                  previewMode={isArtisanPreviewMode}
+                  onBack={() =>
+                    handleNavigate(isArtisanPreviewMode ? "artisan-profile" : "artisan-detail")
+                  }
+                  onNavigate={(screen, payload) =>
+                    handleNavigate(screen as ScreenState, payload)
+                  }
+                />
+              )}
+
               {currentScreen === "futa-declutter" && (
                 <FutaDeclutterHub
                   onBack={() => handleNavigate("client-dashboard")}
@@ -1087,6 +1133,16 @@ export default function App() {
                   onNavigate={(screen, payload) =>
                     handleNavigate(screen as ScreenState, payload)
                   }
+                />
+              )}
+
+              {currentScreen === "artisan-profile" && (
+                <ArtisanProfileManager
+                  onBack={() => handleNavigate("artisan-dashboard")}
+                  onNavigate={(screen, payload) =>
+                    handleNavigate(screen as ScreenState, payload)
+                  }
+                  onUserUpdated={(updatedUser) => setCurrentUser(updatedUser)}
                 />
               )}
 

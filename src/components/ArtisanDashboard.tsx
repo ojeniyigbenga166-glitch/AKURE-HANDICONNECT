@@ -749,6 +749,15 @@ export default function ArtisanDashboard({
 
             <button
               type="button"
+              onClick={() => onNavigate?.("artisan-profile")}
+              className="h-9 px-3 rounded-lg border border-[#0A192F]/20 bg-[#0A192F] hover:bg-[#132B4C] text-white text-[12.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <User className="w-3.5 h-3.5 text-[#EA580C]" />
+              <span>My Profile</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onNavigate?.("artisan-quotes")}
               className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0A192F] text-[12.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
             >
@@ -876,18 +885,6 @@ export default function ArtisanDashboard({
                 }
                 return null;
               })()}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setWorkspaceTab("profile")}
-              className={`pb-3 text-[13.5px] font-bold border-b-2 transition-colors flex items-center gap-2 cursor-pointer -mb-px ${
-                workspaceTab === "profile"
-                  ? "border-[#EA580C] text-[#0A192F]"
-                  : "border-transparent text-[#64748B] hover:text-[#0A192F]"
-              }`}
-            >
-              <span>Service Profile</span>
             </button>
           </div>
 
@@ -1110,10 +1107,10 @@ export default function ArtisanDashboard({
                   </p>
                   <button
                     type="button"
-                    onClick={() => setWorkspaceTab("profile")}
+                    onClick={() => onNavigate?.("artisan-profile")}
                     className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-bold text-[#EA580C] hover:underline cursor-pointer"
                   >
-                    <span>Edit Service Profile</span>
+                    <span>Manage My Profile</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>

@@ -580,7 +580,14 @@ export default function ArtisanDetailPage({
               {/* Top Row: Photo + Information + Status Badge */}
               <div className="flex items-start gap-2.5">
                 {/* Circular Profile Photo with Green Verification Check */}
-                <div className="relative w-13 h-13 rounded-full overflow-hidden shrink-0 border border-black/5 bg-gray-100">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate?.("public-artisan-profile", { artisanId: artisan.id })
+                  }
+                  className="relative w-13 h-13 rounded-full overflow-hidden shrink-0 border border-black/5 bg-gray-100 cursor-pointer"
+                  title={`View ${artisan.name}'s full profile`}
+                >
                   <Image
                     src={artisan.image}
                     alt={artisan.name}
@@ -594,14 +601,20 @@ export default function ArtisanDetailPage({
                       <Check className="w-2.5 h-2.5 text-white stroke-[3.5]" />
                     </div>
                   )}
-                </div>
+                </button>
 
                 {/* Info Column */}
                 <div className="flex-1 min-w-0 pr-1">
                   <div className="flex items-center justify-between gap-1">
-                    <h4 className="text-[14px] font-extrabold text-[#06203D] leading-tight truncate">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate?.("public-artisan-profile", { artisanId: artisan.id })
+                      }
+                      className="text-[14px] font-extrabold text-[#06203D] hover:text-[#EA580C] leading-tight truncate text-left cursor-pointer"
+                    >
                       {artisan.name}
-                    </h4>
+                    </button>
 
                     {/* Status Badge (Top Rated / Master Craft / Active Now) */}
                     <div
@@ -672,8 +685,19 @@ export default function ArtisanDetailPage({
                 ))}
               </div>
 
-              {/* Bottom Row: Request Service + Message Pro + Call + WhatsApp */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-0.5 pt-2 border-t border-[#F0F2F5]">
+              {/* Bottom Row: View Profile + Request Service + Message Pro + Call + WhatsApp */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-0.5 pt-2 border-t border-[#F0F2F5]">
+                {/* View Full Public Profile */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate?.("public-artisan-profile", { artisanId: artisan.id })
+                  }
+                  className="bg-[#F1F5F9] hover:bg-[#E2E8F0] active:scale-95 text-[#06203D] text-[11.5px] font-bold py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <span>View Profile</span>
+                </button>
+
                 {/* Request Service (Buyer Request) */}
                 <button
                   type="button"

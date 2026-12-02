@@ -20,15 +20,34 @@ const ACCESS_TOKEN_KEY = "akure_access_token";
 const REFRESH_TOKEN_KEY = "akure_refresh_token";
 const USER_KEY = "akure_user_profile";
 
+export interface ArtisanPortfolioItem {
+  id: number;
+  title: string;
+  caption: string;
+  image_url: string;
+  created_at: string;
+}
+
 export interface ArtisanProfileSession {
   business_name?: string;
   primary_category?: number | null;
   primary_category_name?: string;
+  categories?: number[];
+  category_names?: string[];
   district?: number | null;
   district_name?: string;
+  coverage_districts?: number[];
+  coverage_district_names?: string[];
   bio?: string;
+  services_offered?: string;
+  working_hours?: string;
   years_of_experience?: number;
+  starting_price?: number;
   is_available?: boolean;
+  rating?: number;
+  reviews_count?: number;
+  avatar_url?: string;
+  portfolio_items?: ArtisanPortfolioItem[];
   created_at?: string;
   updated_at?: string;
   [key: string]: any;
@@ -522,9 +541,50 @@ export const api = {
     },
 
     updateProfile: async (data: any) => {
-      return apiFetch("/accounts/me/", {
+      const res = await apiFetch<UserSession>("/accounts/me/", {
         method: "PATCH",
         body: JSON.stringify(data),
+      });
+      if (res.data) {
+        tokenStorage.setUser(res.data);
+      }
+      return res;
+    },
+
+    uploadAvatar: async (file: File) => {
+      const formData = new FormData();
+      formData.append("avatar", file);
+      const res = await apiFetch<{ artisan_profile: ArtisanProfileSession; user: UserSession }>(
+        "/accounts/me/avatar/",
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
+      if (res.data?.user) {
+        tokenStorage.setUser(res.data.user);
+      }
+      return res;
+    },
+
+    getPortfolio: async () => {
+      return apiFetch<ArtisanPortfolioItem[]>("/accounts/me/portfolio/");
+    },
+
+    addPortfolioItem: async (data: { title?: string; caption?: string; image: File }) => {
+      const formData = new FormData();
+      if (data.title) formData.append("title", data.title);
+      if (data.caption) formData.append("caption", data.caption);
+      formData.append("image", data.image);
+      return apiFetch<ArtisanPortfolioItem>("/accounts/me/portfolio/", {
+        method: "POST",
+        body: formData,
+      });
+    },
+
+    deletePortfolioItem: async (itemId: number | string) => {
+      return apiFetch(`/accounts/me/portfolio/${itemId}/`, {
+        method: "DELETE",
       });
     },
 
